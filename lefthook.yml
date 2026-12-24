@@ -1,7 +1,7 @@
 pre-commit:
   commands:
-    whitespace:
-      run: git diff --cached --check
+    files:
+      run: bash scripts/verify-git.sh staged
     secrets:
       run: gitleaks git --pre-commit --staged --redact --no-banner
     format:
@@ -9,9 +9,7 @@ pre-commit:
 commit-msg:
   commands:
     conventional:
-      run: >-
-        head -1 "{1}" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9_-]+\))?!?: .+'
-        && test "$(head -1 "{1}" | wc -m)" -le 73
+      run: bash scripts/verify-git.sh message "{1}"
 pre-push:
   commands:
     verify:

@@ -23,6 +23,18 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Check prospective squash subject, branch and changed files
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: bash scripts/verify-git.sh pr "$BASE_SHA" "$HEAD_SHA" "$HEAD_BRANCH" "$PR_TITLE" "$PR_AUTHOR"
+      - name: Recheck merged subject and files
+        if: github.event_name != 'pull_request'
+        run: bash scripts/verify-git.sh main
       - name: Install pinned compiler and coverage tools
         run: |
           rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy,llvm-tools-preview

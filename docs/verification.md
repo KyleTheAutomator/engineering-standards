@@ -1,0 +1,60 @@
+# Merge and supply chain verification
+
+## Adopting the checks
+
+The Rust pilot requires Bash, Git, Python 3.10 or newer and the tools in bootstrap.sh.
+Copy the reviewed scripts under scripts/, the corresponding verification fixtures under tests/,
+the PR template and workflow changes in the same change as the updated Justfile and hooks.
+Use full Git history. Include opened, synchronize, reopened, edited and ready_for_review events
+so that title edits trigger verification. Review and pin the reusable workflow and CLI together.
+
+Run bootstrap.sh and put target/tools on PATH. Run just setup to fetch the lockfile graph and
+install hooks. For a new graph, run just review-snapshot and review docs/dependency-inventory.txt
+before committing it. Verify with just check. Run just gate-fixtures for offline negative cases.
+
+## Git and review
+
+Use the PR title verbatim as the squash subject, including any suffix, at most 72 characters.
+Use a Conventional Commit prefix and a work-type branch such as feat/7-review-gate.
+Dependabot-authored PRs may use dependabot/ branches. Their titles and files still require review.
+Never put issue text or branch names directly into executable shell fragments. CI passes PR metadata
+through quoted environment variables. Recheck the verified title and exact SHA before merging.
+
+CI and hooks check whitespace, conflict markers and prohibited files, including private environment
+files, local credentials, raw keys, generated targets and dependency trees. Synthetic .env.example,
+.env.template and .env.sample files are allowed and remain subject to the secret scan.
+The main workflow rechecks the merged subject and files. The always-running quality gate accepts
+only a successful matrix. Missing, skipped, cancelled or failed verification cannot satisfy it.
+
+For solo work, record self-review, AI review and the successful quality gate. On adding a maintainer,
+obtain owner approval to require independent human review, dismissal of stale approvals and resolved
+conversations in the branch rules. Until available, verify reviews manually on each head SHA.
+
+## Dependency review
+
+The Linux inventory records package and version, license expression, SHA-256 of upstream notice texts,
+features, build scripts and procedural macros, then dependency edges with their kinds. Include
+transitive, build and test dependencies conservatively. Compare the snapshot diff with Cargo.lock
+and review new hooks, source changes, transitive packages and license obligations before merging.
+Do not accept a regenerated snapshot as approval. Run just licenses after fetching the locked graph.
+This checks Cargo Deny sources and licenses, compares the snapshot and generates
+target/THIRD_PARTY_NOTICES from the resolved crate files. Unknown notice layouts require review.
+Review the actual distribution graph, target, enabled features and external components separately
+before packaging. No publication is authorized by this check.
+
+## Private vulnerability handling
+
+Run just audit with current advisory data. Cargo Audit and Cargo Deny block on detected vulnerabilities
+or scanner failures. This conservative check includes high and critical findings and protects
+release preparation. The offline fixture tests synthetic high and critical findings and a patched
+version. Do not publish diagnostic payloads. Inspect cargo audit and cargo deny check advisories
+privately if verification fails.
+
+Create a restricted record with the detection time, affected revisions and versions, dependency path,
+reachable code, build and runtime exposure, severity, evidence, mitigation, owner and deadline.
+Escalate active exploitation immediately. Notify the maintainer privately on detection of high or
+critical issues, uncertain impact, missed deadlines or blocked remediation. Target critical fixes
+within 24 hours, high within 7 days, medium within 30 days and low within 90 days of detection.
+Keep affected high and critical releases blocked. Document false positives privately. Any acceptance
+requires explicit owner approval under CORE-004. Verify the fix, record successful scans and agree
+on disclosure timing before sharing details.
