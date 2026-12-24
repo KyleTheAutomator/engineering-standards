@@ -80,3 +80,5 @@ unmeasured critical file blocks verification.
 Follow [profile adoption](docs/profiles.md) for legacy manifests, managed and shared files, workflow
 pins and recovery. Review [exception verification](docs/exceptions.md) before submitting a scoped
 request. Hosted checks require independent approval evidence and fail closed when it is absent.
+
+See the [release rehearsal](docs/release-rehearsal.md) for offline checks and remaining trust decisions.
