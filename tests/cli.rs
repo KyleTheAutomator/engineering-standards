@@ -357,7 +357,7 @@ fn verification_is_bounded_and_json_omits_child_diagnostics() {
     assert_eq!(verify("1").status.code(), Some(124));
     let pid = fs::read_to_string(root.join("child.pid")).unwrap();
     let state = fs::read_to_string(format!("/proc/{}/status", pid.trim()));
-    assert!(state.is_err() || state.unwrap().contains("(zombie)"));
+    assert_eq!(state.unwrap_err().kind(), std::io::ErrorKind::NotFound);
 }
 
 #[test]
@@ -397,7 +397,10 @@ fn cancelling_verification_stops_the_child() {
     let dir = fixture();
     let root = dir.path();
     cli(root, "init --language rust --project cli", true);
-    executable(&root.join("just"), "echo $$ > ready; exec /bin/sleep 30");
+    executable(
+        &root.join("just"),
+        "trap '/bin/sleep 0.05; echo stopped > acknowledged; exit 42' TERM\necho $$ > ready\n/bin/sleep 30",
+    );
     let mut child = Command::new(env!("CARGO_BIN_EXE_standards"))
         .current_dir(root)
         .arg("verify")
@@ -417,7 +420,13 @@ fn cancelling_verification_stops_the_child() {
             .success()
     );
     assert!(!child.wait().unwrap().success());
+    assert_eq!(
+        fs::read_to_string(root.join("acknowledged"))
+            .unwrap()
+            .trim(),
+        "stopped"
+    );
     let pid = fs::read_to_string(root.join("ready")).unwrap();
     let state = fs::read_to_string(format!("/proc/{}/status", pid.trim()));
-    assert!(state.is_err() || state.unwrap().contains("(zombie)"));
+    assert_eq!(state.unwrap_err().kind(), std::io::ErrorKind::NotFound);
 }

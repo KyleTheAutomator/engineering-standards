@@ -92,6 +92,21 @@ pub(super) fn supervise(json: bool, supervisor: &str) -> Result<String> {
 
 pub(super) fn verify(json: bool) -> Result<String> {
     let message = crate::check()?;
+    // timeout signals the whole group. Keep this immediate child alive until
+    // Just has finished its cleanup so timeout can enforce the kill grace period.
+    use signal_hook::{
+        consts::{SIGINT, SIGTERM},
+        flag,
+    };
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    let cancelled = Arc::new(AtomicBool::new(false));
+    for signal in [SIGINT, SIGTERM] {
+        flag::register(signal, Arc::clone(&cancelled))
+            .map_err(|_| "VERIFY-001: signal registration failed")?;
+    }
     let mut child = Command::new("just");
     child.arg("check").stdin(Stdio::null());
     if json {
@@ -99,7 +114,7 @@ pub(super) fn verify(json: bool) -> Result<String> {
     } else {
         child.stdout(Stdio::from(std::io::stderr()));
     }
-    if !child.status().is_ok_and(|s| s.success()) {
+    if !child.status().is_ok_and(|s| s.success()) || cancelled.load(Ordering::Relaxed) {
         return Err("VERIFY-002: just check failed".into());
     }
     Ok(message)
