@@ -13,6 +13,7 @@ fn cli(root: &Path, args: &str, ok: bool) -> String {
 
 fn fixture() -> TempDir {
     let dir = tempfile::tempdir().unwrap();
+    write_ci(dir.path());
     for file in [
         "Cargo.toml",
         "Cargo.lock",
@@ -133,4 +134,156 @@ fn doctor_checks_tools_and_only_verify_invokes_just() {
     assert!(call("verify"));
     fs::write(root.join("AGENTS.md"), "").unwrap();
     assert!(!call("check"));
+}
+
+#[test]
+fn baseline_requires_real_ci_and_checks_consumer_pins() {
+    let dir = fixture();
+    let root = dir.path();
+    cli(root, "init --language rust --project cli", true);
+    fs::remove_file(root.join(".github/workflows/ci.yml")).unwrap();
+    cli(root, "check", false);
+    write_ci(root);
+    let path = root.join(".github/workflows/ci.yml");
+    let yaml = fs::read_to_string(&path).unwrap();
+    for bad in [
+        yaml.replace(TOOLING, "main"),
+        yaml.replacen(TOOLING, &"a".repeat(40), 1),
+        yaml.replace("pull_request:", "issues:"),
+    ] {
+        fs::write(&path, bad).unwrap();
+        cli(root, "check", false);
+    }
+}
+
+const TOOLING: &str = "1d3a1edd57fd0a75f68ae173282a39df5525c87a";
+
+fn write_ci(root: &Path) {
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let yaml=include_str!("../.github/workflows/ci.yml").replace("./.github/workflows/rust-ci.yml",
+        &format!("KyleTheAutomator/engineering-standards/.github/workflows/rust-ci.yml@{TOOLING}\n    with:\n      tooling-revision: {TOOLING}"));
+    fs::write(root.join(".github/workflows/ci.yml"), yaml).unwrap();
+}
+
+#[test]
+fn upgrades_legacy_pin_and_preserves_local_sections() {
+    let temp = fixture();
+    let root = temp.path();
+    cli(root, "init --language rust --project cli", true);
+    let pin = root.join("standards.toml");
+    let contents = fs::read_to_string(&pin).unwrap();
+    let old = contents
+        .split_once("platform = ")
+        .unwrap()
+        .0
+        .replace("0.1.0", "0.0.9");
+    fs::write(&pin, &old).unwrap();
+    let custom = "\n# Project recipes\nlocal:\n    echo local\n";
+    fs::write(
+        root.join("Justfile"),
+        format!(
+            "{}{custom}",
+            include_str!("../templates/baseline/1d3a1ed/Justfile")
+        ),
+    )
+    .unwrap();
+    let preview = cli(root, "diff", true);
+    assert!(preview.contains("-version = \"0.0.9\"") && preview.contains("+version = \"0.1.0\""));
+    assert!(!preview.contains("echo local"));
+    assert_eq!(fs::read_to_string(&pin).unwrap(), old);
+    cli(root, "update", true);
+    assert_eq!(
+        fs::read_to_string(root.join("Justfile")).unwrap(),
+        format!("{}{custom}", include_str!("../templates/rust/Justfile"))
+    );
+    assert_eq!(fs::read_to_string(&pin).unwrap(), contents);
+    assert!(cli(root, "update", true).contains("No changes"));
+    cli(root, "check", true);
+}
+
+#[test]
+fn completes_an_interrupted_upgrade_and_refuses_unknown_migrations() {
+    let temp = fixture();
+    let root = temp.path();
+    cli(root, "init --language rust --project cli", true);
+    let pin = root.join("standards.toml");
+    let current = fs::read_to_string(&pin).unwrap();
+    fs::write(&pin, current.replace("0.1.0", "0.0.9")).unwrap();
+    // Simulate a stop after installing some but not all target files.
+    fs::remove_file(root.join("bootstrap.sh")).unwrap();
+    fs::write(root.join("lefthook.yml"), "local").unwrap();
+    cli(root, "update", false);
+    assert!(!root.join("bootstrap.sh").exists());
+    fs::write(
+        root.join("lefthook.yml"),
+        include_str!("../templates/rust/lefthook.yml"),
+    )
+    .unwrap();
+    cli(root, "update", true);
+    cli(root, "check", true);
+    for bad in [
+        current.replace("0.1.0", "1.2.0"),
+        current.replace("linux-x86_64", "other"),
+        current.replace("Justfile", "README.md"),
+        current.replace("pinned", "unknown"),
+        current.clone() + "unknown = true\n",
+    ] {
+        fs::write(&pin, &bad).unwrap();
+        cli(root, "update", false);
+        assert_eq!(fs::read_to_string(&pin).unwrap(), bad);
+    }
+    fs::write(&pin, current).unwrap();
+    cli(root, "migrate --language rust --project web", false);
+    cli(root, "init --language rust --project cli", true);
+}
+
+#[test]
+fn component_profiles_are_additive_and_confined() {
+    let temp = fixture();
+    let root = temp.path();
+    cli(root, "init --language rust --project cli", true);
+    let pin = root.join("standards.toml");
+    let base = fs::read_to_string(&pin).unwrap();
+    fs::create_dir(root.join("child")).unwrap();
+    symlink("child", root.join("link")).unwrap();
+    let declaration = "\n[[components]]\npath = 'child'\nproject = 'desktop'\n";
+    fs::write(&pin, base.clone() + declaration).unwrap();
+    let msg = cli(root, "check", true);
+    assert!(msg.contains("cli") && msg.contains("desktop") && msg.contains("Partial"));
+    for bad in [
+        declaration.replace("child", "link"),
+        declaration.replace("child", ".."),
+        declaration.replace("desktop", "mcp-server"),
+        declaration.repeat(2),
+    ] {
+        fs::write(&pin, base.clone() + &bad).unwrap();
+        cli(root, "check", false);
+    }
+    fs::write(&pin, base).unwrap();
+    fs::remove_file(root.join("bootstrap.sh")).unwrap();
+    cli(root, "check", false);
+}
+
+#[test]
+fn source_workflow_must_match_the_reviewed_definitions() {
+    let temp = fixture();
+    let root = temp.path();
+    fs::write(
+        root.join("standards.toml"),
+        include_str!("../standards.toml"),
+    )
+    .unwrap();
+    cli(root, "update", true);
+    cli(root, "check", false);
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        include_str!("../.github/workflows/ci.yml"),
+    )
+    .unwrap();
+    fs::write(
+        root.join(".github/workflows/rust-ci.yml"),
+        include_str!("../.github/workflows/rust-ci.yml"),
+    )
+    .unwrap();
+    cli(root, "check", true);
 }
