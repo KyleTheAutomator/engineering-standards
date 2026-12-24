@@ -54,3 +54,23 @@ executes just check. Append --json for machine-readable output. Exit zero means 
 operation succeeded. Review the message for its scope.
 
 The pilot does not publish releases. Signed tags and release verification remain prerequisites.
+
+### Coverage evidence
+
+Run `just coverage` with Python 3.10+ and Git history available. Local checks compare the working
+tree to the merge base with origin/main. Set COVERAGE_BASE to a complete commit SHA for another
+base. CI supplies the pull request base, previous push commit or current scheduled revision.
+Missing history fails the check.
+
+TEST-002 uses LLVM LF/LH totals for the 85% overall minimum. Each distinct executable source line
+in the diff counts once toward 90%. The CLI checks project files and directs writes, so its entire
+src/main.rs is critical. List one repository-relative Rust file per line in critical-lines.txt.
+Every executable DA line in each listed file must run. Review inventory changes as policy-sensitive.
+These counters measure lines, not every expression or branch sharing a line. No manual exclusions
+are configured. LLVM's production report excludes test harnesses and dependencies by default.
+The gate requires 80% when branch counters exist and prints unsupported when no branches are
+instrumented. Never infer a branch result from line coverage.
+
+When adopting the Rust template, include scripts/coverage_gate.py and tests/test_coverage.py,
+inventory critical files and use the corresponding reusable workflow. A missing inventory or an
+unmeasured critical file blocks verification.

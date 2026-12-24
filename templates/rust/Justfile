@@ -26,7 +26,9 @@ test:
     cargo test --locked
 
 coverage:
-    cargo llvm-cov --locked --summary-only --fail-under-lines 85
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts python3 tests/test_coverage.py
+    cargo llvm-cov --locked --lcov --output-path target/coverage.info
+    python3 scripts/coverage_gate.py
 
 audit:
     cargo deny --locked check advisories

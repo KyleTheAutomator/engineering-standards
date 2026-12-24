@@ -38,6 +38,8 @@ jobs:
             --rev "$REVISION" --root "$RUNNER_TEMP/policy" standards
           echo "$RUNNER_TEMP/policy/bin" >> "$GITHUB_PATH"
       - run: just check
+        env:
+          COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
   quality-gate:
     runs-on: ubuntu-24.04
     needs: verify
