@@ -47,7 +47,7 @@ standards check --json
 
 Use init with the same arguments for new Cargo projects. The pilot installs the policy pin,
 EditorConfig, Lefthook, bootstrap script and Justfile. Supply project documentation, license
-policy, reviewed deny.toml and CI integration separately. Update restores missing files and refuses
+policy, reviewed deny.toml and CI integration separately. Update migrates recognized baselines and refuses
 to overwrite conflicts. Status and check inspect files offline. Doctor also checks PATH. Exceptions
 fails closed when approval evidence needs review. Only run verify in a trusted checkout because it
 executes just check. Append --json for machine-readable output. Exit zero means the requested
@@ -64,7 +64,7 @@ Missing history fails the check.
 
 TEST-002 uses LLVM LF/LH totals for the 85% overall minimum. Each distinct executable source line
 in the diff counts once toward 90%. The CLI checks project files and directs writes, so its entire
-src/main.rs is critical. List one repository-relative Rust file per line in critical-lines.txt.
+source tree is critical. List one repository-relative Rust file per line in critical-lines.txt.
 Every executable DA line in each listed file must run. Review inventory changes as policy-sensitive.
 These counters measure lines, not every expression or branch sharing a line. No manual exclusions
 are configured. LLVM's production report excludes test harnesses and dependencies by default.
@@ -74,3 +74,9 @@ instrumented. Never infer a branch result from line coverage.
 When adopting the Rust template, include scripts/coverage_gate.py and tests/test_coverage.py,
 inventory critical files and use the corresponding reusable workflow. A missing inventory or an
 unmeasured critical file blocks verification.
+
+### Review and migration
+
+Follow [profile adoption](docs/profiles.md) for legacy manifests, managed and shared files, workflow
+pins and recovery. Review [exception verification](docs/exceptions.md) before submitting a scoped
+request. Hosted checks require independent approval evidence and fail closed when it is absent.
