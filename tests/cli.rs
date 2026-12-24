@@ -127,7 +127,7 @@ fn doctor_checks_tools_and_only_verify_invokes_just() {
         symlink("/usr/bin/false", root.join(tool)).unwrap();
     }
     symlink("/usr/bin/false", root.join("just")).unwrap();
-    assert!(call("doctor"));
+    assert!(!call("doctor"));
     assert!(!call("verify"));
     fs::remove_file(root.join("just")).unwrap();
     symlink("/usr/bin/true", root.join("just")).unwrap();
@@ -286,4 +286,147 @@ fn source_workflow_must_match_the_reviewed_definitions() {
     )
     .unwrap();
     cli(root, "check", true);
+}
+
+fn executable(path: &Path, body: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+}
+
+#[test]
+fn trusted_probes_check_versions_and_reject_failed_tools() {
+    let dir = fixture();
+    let root = dir.path();
+    cli(root, "init --language rust --project cli", true);
+    let doctor = || {
+        Command::new(env!("CARGO_BIN_EXE_standards"))
+            .current_dir(root)
+            .args(["doctor", "--trusted"])
+            .env("PATH", root)
+            .env("LLVM_COV", root.join("llvm-cov"))
+            .env("LLVM_PROFDATA", root.join("llvm-profdata"))
+            .output()
+            .unwrap()
+    };
+    assert!(!doctor().status.success());
+    executable(&root.join("cargo"), "echo 1.98.0");
+    assert!(String::from_utf8_lossy(&doctor().stderr).contains("TOOL-002"));
+    for (name, version) in [
+        ("cargo", "1.99.0"),
+        ("rustc", "1.99.0"),
+        ("lefthook", "2.3.3"),
+        ("just", "1.60.0"),
+        ("cargo-audit", "0.23.0"),
+        ("cargo-llvm-cov", "0.9.4"),
+        ("cargo-deny", "0.22.3"),
+        ("gitleaks", "8.30.1"),
+    ] {
+        executable(&root.join(name), &format!("echo {version}"));
+    }
+    assert!(String::from_utf8_lossy(&doctor().stderr).contains("TOOL-003"));
+    for name in ["llvm-cov", "llvm-profdata"] {
+        executable(&root.join(name), "echo LLVM-rust-1.99.0");
+    }
+    assert!(doctor().status.success());
+}
+
+#[test]
+fn verification_is_bounded_and_json_omits_child_diagnostics() {
+    let dir = fixture();
+    let root = dir.path();
+    cli(root, "init --language rust --project cli", true);
+    let verify = |limit: &str| {
+        Command::new(env!("CARGO_BIN_EXE_standards"))
+            .current_dir(root)
+            .args(["verify", "--json"])
+            .env("PATH", root)
+            .env("STANDARDS_VERIFY_SECONDS", limit)
+            .output()
+            .unwrap()
+    };
+    let just = root.join("just");
+    executable(&just, "echo PRIVATE_MARKER >&2; exit 1");
+    assert!(!verify("0").status.success());
+    let error = verify("5");
+    assert!(error.stderr.is_empty());
+    let result = serde_json::from_slice::<serde_json::Value>(&error.stdout).unwrap();
+    assert_eq!(result["ok"], false);
+    assert!(!result.to_string().contains("PRIVATE_MARKER"));
+    executable(&just, "echo $$ > child.pid; exec /bin/sleep 30");
+    assert_eq!(verify("1").status.code(), Some(124));
+    let pid = fs::read_to_string(root.join("child.pid")).unwrap();
+    let state = fs::read_to_string(format!("/proc/{}/status", pid.trim()));
+    assert_eq!(state.unwrap_err().kind(), std::io::ErrorKind::NotFound);
+}
+
+#[test]
+fn inspection_does_not_execute_path_tools() {
+    let dir = fixture();
+    let root = dir.path();
+    cli(root, "init --language rust --project cli", true);
+    for name in [
+        "cargo",
+        "rustc",
+        "just",
+        "lefthook",
+        "cargo-llvm-cov",
+        "cargo-audit",
+        "cargo-deny",
+        "gitleaks",
+    ] {
+        executable(&root.join(name), "echo invoked > unexpected");
+    }
+    let inspect = || {
+        Command::new(env!("CARGO_BIN_EXE_standards"))
+            .current_dir(root)
+            .arg("doctor")
+            .env("PATH", root)
+            .output()
+            .unwrap()
+    };
+    assert!(inspect().status.success());
+    assert!(!root.join("unexpected").exists());
+    fs::remove_file(root.join("cargo")).unwrap();
+    fs::write(root.join("cargo"), "not executable").unwrap();
+    assert!(!inspect().status.success());
+}
+
+#[test]
+fn cancelling_verification_stops_the_child() {
+    let dir = fixture();
+    let root = dir.path();
+    cli(root, "init --language rust --project cli", true);
+    executable(
+        &root.join("just"),
+        "trap '/bin/sleep 0.05; echo stopped > acknowledged; exit 42' TERM\necho $$ > ready\n/bin/sleep 30",
+    );
+    let mut child = Command::new(env!("CARGO_BIN_EXE_standards"))
+        .current_dir(root)
+        .arg("verify")
+        .env("PATH", root)
+        .env("STANDARDS_VERIFY_SECONDS", "5")
+        .spawn()
+        .unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while !root.join("ready").exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(
+        Command::new("/bin/kill")
+            .args(["-TERM", &child.id().to_string()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert!(!child.wait().unwrap().success());
+    assert_eq!(
+        fs::read_to_string(root.join("acknowledged"))
+            .unwrap()
+            .trim(),
+        "stopped"
+    );
+    let pid = fs::read_to_string(root.join("ready")).unwrap();
+    let state = fs::read_to_string(format!("/proc/{}/status", pid.trim()));
+    assert_eq!(state.unwrap_err().kind(), std::io::ErrorKind::NotFound);
 }

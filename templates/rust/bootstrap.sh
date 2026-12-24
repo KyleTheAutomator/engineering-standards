@@ -8,7 +8,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 fetch() {
     local name=$1 sha=$2 url=$3
-    curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$url" -o "$tmp/archive"
+    curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 5 --max-time 60 --retry 2 --retry-max-time 120 "$url" -o "$tmp/archive"
     echo "$sha  $tmp/archive" | sha256sum -c -
     if [[ "$name" == lefthook ]]; then
         cp "$tmp/archive" "$tmp/$name"

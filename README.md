@@ -82,3 +82,31 @@ pins and recovery. Review [exception verification](docs/exceptions.md) before su
 request. Hosted checks require independent approval evidence and fail closed when it is absent.
 
 See the [release rehearsal](docs/release-rehearsal.md) for offline checks and remaining trust decisions.
+
+### Diagnostics and cancellation
+
+`standards doctor` inspects PATH metadata and the project baseline without invoking tools.
+Only after reviewing the checkout, PATH and LLVM overrides, run `standards doctor --trusted`.
+It runs five-second, output-limited version probes against the pinned Rust compiler, Cargo, Just,
+Lefthook, Gitleaks, Cargo Audit, Cargo Deny and cargo-llvm-cov. It verifies llvm-cov and
+llvm-profdata from LLVM_COV and LLVM_PROFDATA or the compiler's llvm-tools-preview location.
+
+Run `standards verify` only for trusted code. It starts Just under the Linux timeout supervisor.
+Use Ctrl+C to cancel the process group. The default 900-second deadline may be shortened with
+STANDARDS_VERIFY_SECONDS. After a five-second termination grace period the supervisor can force
+termination. Each bootstrap download has a five-second connect timeout, 60-second attempt limit
+and a 120-second retry window.
+
+| Result | Meaning |
+| --- | --- |
+| 0 | Requested operation passed within its documented scope |
+| 1 | Usage, configuration or check failure |
+| 124 | Verification deadline reached |
+| 125–127 | Supervisor or invocation failure |
+| 128 and above | Interrupted or forcibly terminated operation |
+
+TOOL-001 indicates missing, non-executable or failing tools. TOOL-002 indicates a version mismatch
+and TOOL-003 indicates incompatible LLVM tools. VERIFY-001 indicates a deadline or supervisor
+configuration error. VERIFY-002 means Just failed. In JSON mode, child output is suppressed.
+Read the exit status first because a killed process may produce no JSON. Rerun the failing
+recipe in a trusted terminal to diagnose locally without posting raw output.

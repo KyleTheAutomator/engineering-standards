@@ -3,11 +3,12 @@
 
 mod exceptions;
 mod profile;
+mod tools;
 use profile::sync;
 use std::{env, fs, process::ExitCode};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const USAGE: &str = "standards <init|migrate|update|check|verify|diff|status|doctor|exceptions|explain ID|version> [--project cli|mcp-server|desktop|library|web|service] [--language rust] [--dry-run] [--json]";
+const USAGE: &str = "standards <init|migrate|update|check|verify|diff|status|doctor [--trusted]|exceptions|explain ID|version> [--project cli|mcp-server|desktop|library|web|service] [--language rust] [--dry-run] [--json]";
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -63,35 +64,8 @@ fn run(args: &[&str]) -> Result<String> {
         ["explain", id] => explain(id),
         ["exceptions"] => exceptions::check(),
         ["status" | "check"] => check(),
-        ["doctor"] => {
-            for tool in [
-                "cargo",
-                "just",
-                "lefthook",
-                "cargo-llvm-cov",
-                "cargo-deny",
-                "gitleaks",
-            ] {
-                if !env::split_paths(&env::var_os("PATH").unwrap_or_default())
-                    .any(|d| d.join(tool).is_file())
-                {
-                    return Err(format!("Missing {tool}"));
-                }
-            }
-            check()
-        }
-        ["verify"] => {
-            let message = check()?;
-            if !std::process::Command::new("just")
-                .arg("check")
-                .stdout(std::process::Stdio::from(std::io::stderr()))
-                .status()
-                .is_ok_and(|s| s.success())
-            {
-                return Err("just check failed".into());
-            }
-            Ok(message)
-        }
+        ["doctor", "--trusted"] => tools::doctor(),
+        ["doctor"] => tools::inspect(),
         ["diff"] | ["update", "--dry-run"] => sync(None, true),
         ["update"] => sync(None, false),
         [
@@ -113,7 +87,11 @@ fn main() -> ExitCode {
     if json {
         args.pop();
     }
-    let result = run(&args);
+    let result = match args.as_slice() {
+        ["verify"] => tools::supervise(json, tools::TIMEOUT),
+        ["--supervised-check"] => tools::verify(json),
+        _ => run(&args),
+    };
     let ok = result.is_ok();
     let message = result.unwrap_or_else(|e| e);
     if json {
