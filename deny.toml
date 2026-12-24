@@ -1,0 +1,19 @@
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"]
+unused-allowed-license = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+# Private, unpublished workspace crates have a separate project licensing policy.
+[licenses.private]
+ignore = true
+
+# Include Unicode notices in distributed artifacts.
+[[licenses.exceptions]]
+crate = "unicode-ident"
+allow = ["Unicode-3.0"]
