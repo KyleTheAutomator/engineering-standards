@@ -49,7 +49,8 @@ standards:
 check: standards fmt-check lint build test docs-check coverage security
 
 clean:
-    cargo clean
+    cargo clean --profile dev
+    cargo clean --profile release
 
 release:
     cargo build --release --locked

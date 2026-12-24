@@ -138,8 +138,8 @@ fn check() -> Result<String> {
             return Err(format!("Managed file drift: {path}"));
         }
     }
-    if pin.project == "mcp-server" {
-        read("docs/security/threat-model.md")?;
+    if pin.project == "mcp-server" && read("docs/security/threat-model.md")?.trim().is_empty() {
+        return Err("Empty MCP threat model".into());
     }
     Ok(format!(
         "Rust {} baseline files match policy {VERSION}. Manual review still required.",

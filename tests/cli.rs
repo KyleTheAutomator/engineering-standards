@@ -74,6 +74,8 @@ fn requires_threat_model_and_rejects_unverified_exceptions() {
     cli(root, "init --language rust --project mcp-server", true);
     cli(root, "status", false);
     fs::create_dir_all(root.join("docs/security")).unwrap();
+    fs::write(root.join("docs/security/threat-model.md"), "  ").unwrap();
+    cli(root, "check", false);
     fs::write(root.join("docs/security/threat-model.md"), "# Model").unwrap();
     cli(root, "check", true);
     fs::create_dir(root.join(".standards")).unwrap();
