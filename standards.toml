@@ -1,0 +1,4 @@
+version = "0.1.0"
+policy_revision = "098f4b35184d3ac8c69c826fa348efcab6e0597a"
+project = "cli"
+language = "rust"

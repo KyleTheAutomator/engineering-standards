@@ -1,0 +1,12 @@
+name: Quality
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '37 5 * * *'
+permissions:
+  contents: read
+jobs:
+  rust:
+    uses: ./.github/workflows/rust-ci.yml
