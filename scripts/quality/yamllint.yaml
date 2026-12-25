@@ -1,0 +1,10 @@
+extends: default
+rules:
+  braces:
+    min-spaces-inside: 1
+    max-spaces-inside: 1
+  document-start: { present: false }
+  # GitHub Actions uses the unquoted key on.
+  truthy: { check-keys: false }
+  # Preserve historical templates and long runner commands. Prettier targets 100.
+  line-length: { max: 125 }

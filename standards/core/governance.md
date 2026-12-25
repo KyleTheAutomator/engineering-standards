@@ -35,12 +35,12 @@ approval date, remediation plan and expiry. Keep sensitive details private. Veri
 from the submitted record. Never self-approve or automatically renew. Fail checks on expired or
 unverified exceptions. Review at least quarterly.
 
-| Category | Default maximum |
-| --- | --- |
-| Security | 30 days, subject to shorter remediation deadlines |
-| Tests, coverage, tooling or debt | 90 days |
-| Architecture | 180 days |
-| Permanent project constraint | Reassess annually |
+| Category                         | Default maximum                                   |
+| -------------------------------- | ------------------------------------------------- |
+| Security                         | 30 days, subject to shorter remediation deadlines |
+| Tests, coverage, tooling or debt | 90 days                                           |
+| Architecture                     | 180 days                                          |
+| Permanent project constraint     | Reassess annually                                 |
 
 ## CORE-005 — Maintain adoption
 

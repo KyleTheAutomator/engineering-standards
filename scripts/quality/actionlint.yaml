@@ -1,0 +1,3 @@
+# actionlint 1.7.12 predates this hosted label. Remove when its registry catches up.
+self-hosted-runner:
+  labels: [ubuntu-26.04]

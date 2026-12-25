@@ -1,0 +1,15 @@
+{
+  "name": "standards-verification",
+  "private": true,
+  "dependencies": {
+    "@taplo/cli": "0.7.0",
+    "ajv": "8.20.0",
+    "markdownlint": "0.42.2",
+    "mermaid": "13.0.0",
+    "prettier": "3.10.3",
+    "yaml": "2.9.1"
+  },
+  "overrides": {
+    "katex": "0.19.1"
+  }
+}

@@ -15,14 +15,14 @@ Follow native formatter output. Fail on compiler, linter or type errors and warn
 Review the following metrics in context. Justify threshold crossings without artificial splitting.
 These are review triggers, not mechanical violations. Exclude generated code.
 
-| Metric | Preferred maximum | Review threshold |
-| --- | ---: | ---: |
-| Function lines | 30 | 50 |
-| File lines | 300 | 500 |
-| Parameters | 4 | 6 |
-| Nesting | 3 | 4 |
-| Cyclomatic complexity | 10 | 15 |
-| Cognitive complexity | 10 | 15 |
+| Metric                | Preferred maximum | Review threshold |
+| --------------------- | ----------------: | ---------------: |
+| Function lines        |                30 |               50 |
+| File lines            |               300 |              500 |
+| Parameters            |                 4 |                6 |
+| Nesting               |                 3 |                4 |
+| Cyclomatic complexity |                10 |               15 |
+| Cognitive complexity  |                10 |               15 |
 
 ## TEST-001 — Define behavior
 
@@ -35,12 +35,12 @@ approval and tracked remediation for quarantine. Investigate infrastructure fail
 
 ## TEST-002 — Measure coverage
 
-| Metric | Minimum | Target |
-| --- | ---: | ---: |
-| Overall lines | 85% | 95% |
-| Branches where reliably measurable | 80% | 90% |
-| New executable lines | 90% | 100% |
-| Security-critical, authorization and critical business logic | 100% | 100% |
+| Metric                                                       | Minimum | Target |
+| ------------------------------------------------------------ | ------: | -----: |
+| Overall lines                                                |     85% |    95% |
+| Branches where reliably measurable                           |     80% |    90% |
+| New executable lines                                         |     90% |   100% |
+| Security-critical, authorization and critical business logic |    100% |   100% |
 
 Block violations unless approved. Investigate regression. Document exclusions such as third-party
 or generated code. Require an approved remediation plan for existing shortfalls. Verify meaningful

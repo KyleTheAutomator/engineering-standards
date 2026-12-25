@@ -25,9 +25,9 @@ paths() {
     local path
     while IFS= read -r -d '' path; do
         case "/${path,,}" in
-            */.env.example|*/.env.sample|*/.env.template) ;;
-            */.env|*/.env.*|*/.netrc|*/.npmrc|*/credentials.json|*/id_rsa|*/id_ed25519|\
-            *.pem|*.key|*.p12|*.pfx|*/target/*|*/node_modules/*|*/.venv/*)
+            */.env.example | */.env.sample | */.env.template) ;;
+            */.env | */.env.* | */.netrc | */.npmrc | */credentials.json | */id_rsa | */id_ed25519 | \
+                *.pem | *.key | *.p12 | *.pfx | */target/* | */node_modules/* | */.venv/*)
                 fail 'Remove private configuration, key material or generated artifacts from the change.'
                 ;;
         esac
@@ -35,7 +35,7 @@ paths() {
 }
 
 files() {
-    git -c core.whitespace=trailing-space diff --check --no-ext-diff "$@" -- >/dev/null ||
+    git -c core.whitespace=trailing-space diff --check --no-ext-diff "$@" -- > /dev/null ||
         fail 'Resolve whitespace errors or conflict markers.'
     git diff --no-ext-diff --name-only -z --diff-filter=ACMRTUXB "$@" -- | paths
 }

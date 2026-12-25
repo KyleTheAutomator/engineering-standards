@@ -37,6 +37,7 @@ model in docs/security/threat-model.md. Review every inherited requirement in th
   only that caller layout, including the triggers and read-only permissions.
 
 ```yaml
+jobs:
   rust:
     uses: KyleTheAutomator/engineering-standards/.github/workflows/rust-ci.yml@FULL_SHA
     with:
@@ -49,7 +50,7 @@ model in docs/security/threat-model.md. Review every inherited requirement in th
    Inspect the file plan and changed lines. Never commit or publish the preview blindly.
 2. Run `standards update` only for a compatible, reviewed migration. This pilot recognizes the
    original four-key manifest, the same policy revision with a legacy 0.0.x version, and the
-   reviewed 1d3a1ed templates. Unknown policy pins and unsupported version changes stop for
+   reviewed 1d3a1ed and b54e88c templates. Unknown policy pins and unsupported version changes stop for
    review. Breaking migrations require explicit owner approval and a reviewed migration
    implementation. A local override cannot grant this approval.
 3. The CLI preflights conflicts, stages replacements beside their destinations, checks for

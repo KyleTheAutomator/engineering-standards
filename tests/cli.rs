@@ -122,6 +122,15 @@ fn doctor_checks_tools_and_only_verify_invokes_just() {
         "lefthook",
         "cargo-llvm-cov",
         "cargo-deny",
+        "bats",
+        "shellcheck",
+        "yamllint",
+        "uv",
+        "shfmt",
+        "typos",
+        "lychee",
+        "actionlint",
+        "node",
         "gitleaks",
     ] {
         symlink("/usr/bin/false", root.join(tool)).unwrap();
@@ -320,6 +329,15 @@ fn trusted_probes_check_versions_and_reject_failed_tools() {
         ("cargo-audit", "0.23.0"),
         ("cargo-llvm-cov", "0.9.4"),
         ("cargo-deny", "0.22.3"),
+        ("bats", "1.14.0"),
+        ("shellcheck", "0.12.0"),
+        ("yamllint", "1.38.0"),
+        ("uv", "0.14.0"),
+        ("shfmt", "v3.15.0"),
+        ("typos", "1.53.0"),
+        ("lychee", "0.24.2"),
+        ("actionlint", "1.7.12"),
+        ("node", "v24.24.0"),
         ("gitleaks", "8.30.1"),
     ] {
         executable(&root.join(name), &format!("echo {version}"));
@@ -373,6 +391,15 @@ fn inspection_does_not_execute_path_tools() {
         "cargo-llvm-cov",
         "cargo-audit",
         "cargo-deny",
+        "bats",
+        "shellcheck",
+        "yamllint",
+        "uv",
+        "shfmt",
+        "typos",
+        "lychee",
+        "actionlint",
+        "node",
         "gitleaks",
     ] {
         executable(&root.join(name), "echo invoked > unexpected");
@@ -429,4 +456,75 @@ fn cancelling_verification_stops_the_child() {
     let pid = fs::read_to_string(root.join("ready")).unwrap();
     let state = fs::read_to_string(format!("/proc/{}/status", pid.trim()));
     assert_eq!(state.unwrap_err().kind(), std::io::ErrorKind::NotFound);
+}
+
+#[test]
+fn upgrades_reviewed_profiles_without_replacing_project_recipes() {
+    const TAIL: &str = "\n# Project recipes\ncustom:\n    echo local\n";
+    let bootstrap = include_str!("../templates/baseline/b54e88c/bootstrap.sh");
+    for (mode, old, target) in [
+        (
+            "pinned",
+            include_str!("../templates/baseline/b54e88c/Justfile"),
+            include_str!("../templates/rust/Justfile"),
+        ),
+        (
+            "source",
+            include_str!("../templates/baseline/b54e88c/Justfile.source"),
+            include_str!("../Justfile"),
+        ),
+    ] {
+        let temp = fixture();
+        let root = temp.path();
+        let manifest = include_str!("../standards.toml")
+            .replace("workflow = \"source\"", &format!("workflow = \"{mode}\""));
+        fs::write(root.join("standards.toml"), manifest).unwrap();
+        let script = root.join("bootstrap.sh");
+        let recipes = root.join("Justfile");
+        fs::write(&script, bootstrap).unwrap();
+        fs::write(&recipes, format!("{old}{TAIL}")).unwrap();
+        let preview = cli(root, "update --dry-run", true);
+        assert_eq!(preview.contains("Would update Justfile"), old != target);
+        assert_eq!(
+            preview.contains("Would update bootstrap.sh"),
+            bootstrap != include_str!("../templates/rust/bootstrap.sh")
+        );
+        assert!(!preview.contains("echo local"));
+        assert_eq!(
+            fs::read_to_string(&recipes).unwrap(),
+            format!("{old}{TAIL}")
+        );
+        assert_eq!(fs::read_to_string(&script).unwrap(), bootstrap);
+        cli(root, "update", true);
+        assert_eq!(
+            fs::read_to_string(&recipes).unwrap(),
+            format!("{target}{TAIL}")
+        );
+        assert_eq!(
+            fs::read_to_string(&script).unwrap(),
+            include_str!("../templates/rust/bootstrap.sh")
+        );
+        assert!(cli(root, "diff", true).contains("No changes"));
+    }
+}
+
+#[test]
+fn locally_edited_prefix_blocks_all_pending_upgrades() {
+    let temp = fixture();
+    let root = temp.path();
+    cli(root, "init --language rust --project cli", true);
+    let bootstrap = include_str!("../templates/baseline/b54e88c/bootstrap.sh");
+    let managed = include_str!("../templates/baseline/b54e88c/Justfile");
+    let customized = format!("{managed}# changed locally\n\n# Project recipes\n");
+    fs::write(root.join("bootstrap.sh"), bootstrap).unwrap();
+    fs::write(root.join("Justfile"), &customized).unwrap();
+    assert!(cli(root, "update", false).contains("Conflict"));
+    assert_eq!(
+        fs::read_to_string(root.join("Justfile")).unwrap(),
+        customized
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("bootstrap.sh")).unwrap(),
+        bootstrap
+    );
 }

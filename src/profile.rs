@@ -188,38 +188,47 @@ fn existing(path: &str) -> Result<Option<String>> {
 
 fn managed(pin: &Manifest) -> Result<Vec<Change<'static>>> {
     let source = pin.workflow == "source";
-    let files = [
+    let files: [(&str, &[&str], &str); 4] = [
         (
             ".editorconfig",
-            include_str!("../templates/baseline/1d3a1ed/.editorconfig"),
+            &[include_str!("../templates/baseline/1d3a1ed/.editorconfig")],
             include_str!("../templates/rust/.editorconfig"),
         ),
         (
             "lefthook.yml",
-            include_str!("../templates/baseline/1d3a1ed/lefthook.yml"),
+            &[include_str!("../templates/baseline/1d3a1ed/lefthook.yml")],
             include_str!("../templates/rust/lefthook.yml"),
         ),
         (
             "bootstrap.sh",
-            include_str!("../templates/baseline/1d3a1ed/bootstrap.sh"),
+            &[
+                include_str!("../templates/baseline/1d3a1ed/bootstrap.sh"),
+                include_str!("../templates/baseline/b54e88c/bootstrap.sh"),
+            ],
             include_str!("../templates/rust/bootstrap.sh"),
         ),
         if source {
             (
                 "Justfile",
-                include_str!("../templates/baseline/1d3a1ed/Justfile.source"),
+                &[
+                    include_str!("../templates/baseline/1d3a1ed/Justfile.source"),
+                    include_str!("../templates/baseline/b54e88c/Justfile.source"),
+                ],
                 include_str!("../Justfile"),
             )
         } else {
             (
                 "Justfile",
-                include_str!("../templates/baseline/1d3a1ed/Justfile"),
+                &[
+                    include_str!("../templates/baseline/1d3a1ed/Justfile"),
+                    include_str!("../templates/baseline/b54e88c/Justfile"),
+                ],
                 include_str!("../templates/rust/Justfile"),
             )
         },
     ];
     let mut edits = Vec::new();
-    for (path, baseline, template) in files {
+    for (path, baselines, template) in files {
         let old = existing(path)?;
         let mut new = template.to_owned();
         if let Some(file) = &old {
@@ -231,7 +240,7 @@ fn managed(pin: &Manifest) -> Result<Vec<Change<'static>>> {
             if body == template {
                 continue;
             }
-            if body != baseline {
+            if !baselines.contains(&body) {
                 return Err(format!("Conflict: review local changes to {path}"));
             }
             new.push_str(tail);
