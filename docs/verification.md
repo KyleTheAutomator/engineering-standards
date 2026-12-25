@@ -12,6 +12,36 @@ Run bootstrap.sh and put target/tools on PATH. Run just setup to fetch the lockf
 install hooks. For a new graph, run just review-snapshot and review docs/dependency-inventory.txt
 before committing it. Verify with just check. Run just gate-fixtures for offline negative cases.
 
+## Compiler compatibility
+
+Use rustup from the repository root. A clean setup needs network access for toolchains, the
+checksum-pinned tools, the dependency graph and the advisory database. Use a dedicated
+`RUSTUP_HOME` to isolate toolchain downloads. After setup, verify the selected compiler and
+matching LLVM tools, then run the locked tests with the minimum and stable compilers.
+
+```bash
+cargo run --locked -- doctor --trusted
+rustup toolchain install 1.85.0 stable --profile minimal --no-self-update
+cargo +1.85.0 test --locked
+cargo +stable test --locked
+```
+
+The reusable workflow runs the pinned checks on Ubuntu 26.04, 24.04 and 22.04. The 24.04 job
+also tests the project's minimum on every run and current stable on the Monday UTC scheduled run.
+Keep the daily trigger. Each new PR run supersedes earlier runs for that PR in the same workflow.
+Pushes and schedules use distinct run IDs. All three jobs must pass the final gate.
+
+Before adopting this revision, set `package.rust-version` in the root Cargo package to the
+minimum verified for that project. The Ubuntu 24.04 job uses jq to read the resolved value from
+Cargo metadata. A missing minimum or a virtual workspace without a root package fails the check.
+The CLI's minimum does not set a consumer's minimum. Review the project-owned development pin
+and the shared workflow revision together.
+
+Aim for lightweight checks within one minute, static analysis within three, PR verification
+within ten and compatibility within twenty. Each matrix job times out after twenty minutes.
+Review the [CI-002 retention requirements](../standards/core/delivery.md) separately. This
+workflow uploads no artifacts and leaves repository retention settings unchanged.
+
 ## Git and review
 
 Use the PR title verbatim as the squash subject, including any suffix, at most 72 characters.

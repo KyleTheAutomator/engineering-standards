@@ -25,8 +25,10 @@ The [MIT license](LICENSE) covers this repository. Consuming projects choose the
 
 ## Rust pilot
 
-On Linux x86_64 use Rust 1.99.0 with Clippy, rustfmt and llvm-tools-preview. Review bootstrap.sh
+The CLI requires Rust 1.85.0 or newer. On Linux x86_64, rustup reads rust-toolchain.toml and
+selects Rust 1.99.0 with Clippy, rustfmt and llvm-tools-preview for development. Review bootstrap.sh
 before running it. It downloads pinned, checksum-verified development tools into target/tools.
+See the [verification guide](docs/verification.md) for minimum and current stable checks.
 
 ```bash
 bash bootstrap.sh
