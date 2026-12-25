@@ -41,6 +41,12 @@ review-snapshot:
     python3 scripts/dependencies.py --write
 
 gate-fixtures:
+    PYTHONPATH=scripts python3 -B tests/test_candidate.py
+    PYTHONPATH=scripts python3 -B tests/test_maintenance.py
+    python3 -B tests/test_eligibility.py
+    PYTHONPATH=scripts python3 -B tests/test_review_patch.py
+    PYTHONPATH=scripts python3 -B tests/test_profiles.py
+    python3 -B tests/test_native_profile.py
     bats tests/bootstrap.bats tests/quality.bats
     PYTHONPATH=scripts python3 -B tests/test_docs.py
     node --test tests/formats.test.mjs
@@ -79,3 +85,17 @@ clean:
 
 release: security
     cargo build --release --locked
+
+extended: standards gate-fixtures licenses
+    cargo run --locked -- doctor --trusted
+    cargo test --release --locked
+    git diff --exit-code --no-ext-diff -- bootstrap.sh templates scripts/quality Cargo.lock
+
+candidate: security
+    python3 -B scripts/candidate.py
+
+review-patch $number:
+    python3 -B scripts/review_patch.py "$number"
+
+maintenance:
+    python3 -B scripts/maintenance.py

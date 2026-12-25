@@ -1,0 +1,26 @@
+name: Maintenance
+on:
+  schedule:
+    - cron: '17 8 * * 1'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Record the weekly review and any longer cycles due
+        run: python3 -B scripts/maintenance.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare pinned tools
+        run: |
+          bash bootstrap.sh
+          echo "$PWD/target/tools" >> "$GITHUB_PATH"
+          cargo fetch --locked
+      - name: Check drift and exercise optimized builds
+        run: just extended
+      - name: Rehearse packaging without publishing
+        run: just candidate
