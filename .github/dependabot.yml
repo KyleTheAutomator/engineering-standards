@@ -1,5 +1,9 @@
 version: 2
 updates:
+  - package-ecosystem: pip
+    directory: /scripts/quality
+    schedule:
+      interval: monthly
   - package-ecosystem: npm
     directory: /scripts/quality
     schedule:

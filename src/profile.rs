@@ -213,6 +213,7 @@ fn managed(pin: &Manifest) -> Result<Vec<Change<'static>>> {
                 &[
                     include_str!("../templates/baseline/1d3a1ed/Justfile.source"),
                     include_str!("../templates/baseline/b54e88c/Justfile.source"),
+                    include_str!("../templates/baseline/252019b/Justfile.source"),
                 ],
                 include_str!("../Justfile"),
             )

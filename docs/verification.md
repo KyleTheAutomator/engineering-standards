@@ -2,7 +2,7 @@
 
 ## Adopting the checks
 
-The Rust pilot requires Bash, Git, Python 3.10 or newer and the tools in bootstrap.sh.
+The Rust pilot requires Bash, Git, dpkg-deb, Python 3.10 or newer and the tools in bootstrap.sh.
 Copy the reviewed scripts under scripts/, the corresponding verification fixtures under tests/,
 the PR template and workflow changes in the same change as the updated Justfile and hooks.
 Use full Git history. Include opened, synchronize, reopened, edited and ready_for_review events

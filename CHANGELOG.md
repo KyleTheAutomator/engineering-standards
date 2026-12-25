@@ -4,6 +4,10 @@
 
 ### Added
 
+- Generate and check supplemental language and workload recipes without replacing project files.
+- Screen Cargo patch evidence and schedule maintenance reviews and optimized tests.
+- Build unsigned Linux rehearsal packages with checksums, dependency metadata and payload tests.
+
 - Check Bash, documentation examples, internal links and configuration in the Rust pilot.
   Copy the updated scripts and test fixtures before rerunning bootstrap.
 - Declare Rust 1.85.0 for the CLI and pin development to 1.99.0 with matching LLVM tools.

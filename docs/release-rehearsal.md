@@ -35,6 +35,23 @@ deprecated_in naming a prior dated release at least one minor behind the previou
 at least 90 days before the candidate. Manually verify the replacement, migration, recovery
 instructions, known limitations and supported-version commitments.
 
+## Build a local rehearsal
+
+On a trusted, clean Linux x86_64 checkout, install the normal verification tools and
+`dpkg-deb` from the Ubuntu dpkg package. Run `just check` and then `just candidate`.
+The recipe runs the security checks and locked release build. It creates a new directory
+under target for each rehearsal. Leave the changelog undated until a release is approved.
+This rehearsal is intentionally separate from the release plan and signed tag checks.
+
+Inspect the tar archive and the script-free amd64 Debian package. The packaging test compares
+their contents to the built binary, license and notices without installing software on the host.
+The CycloneDX 1.6 document includes direct, transitive and build dependencies for the reviewed
+Linux inventory. A disposable copy test restores a synthetic prior file and checks that adjacent data survives
+removal. This does not demonstrate a real package upgrade or downgrade.
+The local provenance record is unsigned. The Debian control record is for
+rehearsal only. Verify the maintainer, runtime dependencies and compatibility on each target
+before publishing anything. Do not distribute these outputs.
+
 ## Check the candidate
 
 Only use the artifact mode in a trusted, clean checkout after an independently authorized signer

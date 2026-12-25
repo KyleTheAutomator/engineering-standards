@@ -84,6 +84,8 @@ class ArtifactTests(unittest.TestCase):
         self.commit = "a" * 40
         self.parts = {"fixture@1.0.0"}
         (self.root / "fixture.tar.gz").write_bytes(b"synthetic payload")
+        (self.root / "fixture.deb").write_bytes(b"synthetic Debian package")
+        (self.root / "LICENSE").write_text("fixture license")
         (self.root / "THIRD_PARTY_NOTICES").write_text("notice")
         (self.root / "sbom.cdx.json").write_text(json.dumps({
             "bomFormat": "CycloneDX", "specVersion": "1.6",
@@ -92,7 +94,8 @@ class ArtifactTests(unittest.TestCase):
 
     def record(self) -> None:
         hashes = {name: hashlib.sha256((self.root / name).read_bytes()).hexdigest()
-                  for name in ["fixture.tar.gz", "THIRD_PARTY_NOTICES", "sbom.cdx.json"]}
+                  for name in ["fixture.tar.gz", "fixture.deb", "LICENSE", "THIRD_PARTY_NOTICES",
+                               "sbom.cdx.json"] if (self.root / name).exists()}
         (self.root / "SHA256SUMS").write_text("".join(f"{h}  {n}\n" for n, h in hashes.items()))
         (self.root / "provenance.json").write_text(json.dumps({"commit": self.commit, "sha256": hashes}))
 
@@ -115,6 +118,16 @@ class ArtifactTests(unittest.TestCase):
         (self.root / "fixture.tar.gz").write_bytes(b"modified")
         with self.assertRaises(ValueError):
             self.check()
+
+    def test_missing_payload_with_recomputed_manifest(self) -> None:
+        for name in ("LICENSE", "fixture.deb", "fixture.tar.gz"):
+            item = self.root / name
+            original = item.read_bytes()
+            item.unlink()
+            self.record()
+            with self.assertRaises(ValueError):
+                self.check()
+            item.write_bytes(original)
 
     def test_unsigned_lightweight_and_moved_tags_never_qualify(self) -> None:
         def git(*args: str) -> str:

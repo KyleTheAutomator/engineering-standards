@@ -105,14 +105,16 @@ def check_artifacts(root: Path, commit: str, components: set[str], notices: byte
         require(actual.hexdigest() == digest, "Artifact checksum mismatch")
         hashes[name] = digest
     require(set(hashes) == names - records, "Unaccounted candidate file")
-    require(any(n.endswith(".tar.gz") for n in hashes), "Missing archive")
+    for suffix in (".tar.gz", ".deb"):
+        require(sum(name.endswith(suffix) for name in hashes) == 1, "Missing or ambiguous package")
+    require("LICENSE" in hashes, "Missing project license")
     provenance = json.loads((root / "provenance.json").read_text())
     require(provenance == {"commit": commit, "sha256": hashes}, "Provenance mismatch")
     require((root / "THIRD_PARTY_NOTICES").read_bytes() == notices, "Notice mismatch")
     sbom = json.loads((root / "sbom.cdx.json").read_text())
-    require(sbom["bomFormat"] == "CycloneDX" and bool(sbom["specVersion"]), "Invalid SBOM header")
+    require(sbom["bomFormat"] == "CycloneDX" and sbom["specVersion"] == "1.6", "Invalid SBOM header")
     covered = {f"{c['name']}@{c['version']}" for c in sbom["components"] if c.get("licenses")}
-    require(components <= covered, "Missing licensed component")
+    require(components == covered and len(sbom["components"]) == len(components), "Missing licensed component")
 
 
 def main() -> None:

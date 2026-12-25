@@ -23,6 +23,13 @@ commit for pilot adoption. Never claim conformance on the basis of a manifest al
 
 The [MIT license](LICENSE) covers this repository. Consuming projects choose their own license.
 
+## Additional profiles and maintenance
+
+- [Onboard Go, Python, TypeScript, Bash, SQL or mixed projects](docs/onboarding.md)
+  using separate recipes alongside existing project files.
+- [Review maintenance tasks](docs/maintenance.md) and [screen a dependency patch](docs/dependency-updates.md).
+- [Review all 53 controls](docs/compliance.md) and the remaining evidence for each.
+
 ## Rust pilot
 
 The CLI requires Rust 1.85.0 or newer. On Linux x86_64, rustup reads rust-toolchain.toml and
