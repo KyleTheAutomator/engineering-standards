@@ -18,3 +18,13 @@
     run lychee --offline --include-fragments --no-progress "$file"
     [[ "$status" -ne 0 ]]
 }
+
+@test "ShellCheck rejects an unquoted expansion" {
+    run shellcheck -s bash - <<< "echo \$1"
+    [[ "$status" -eq 1 && "$output" == *SC2086* ]]
+}
+
+@test "yamllint rejects a duplicate key" {
+    run yamllint --strict -c scripts/quality/yamllint.yaml - <<< $'name: first\nname: second'
+    [[ "$status" -eq 1 && "$output" == *key-duplicates* ]]
+}

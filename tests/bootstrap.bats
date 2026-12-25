@@ -47,6 +47,7 @@ exercise() {
     mkdir -p "$root/tmp"
     cp "$script" "$root/bootstrap.sh"
     mkdir -p "$root/scripts/quality"
+    : > "$root/scripts/quality/requirements.txt"
     printf '{}' > "$root/scripts/quality/package.json"
     printf '{}' > "$root/scripts/quality/package-lock.json"
     if [[ ${4:-} == redirect ]]; then

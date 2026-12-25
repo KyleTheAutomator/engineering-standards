@@ -56,10 +56,12 @@ docs:
     cargo doc --locked --no-deps
 
 shell-check:
+    git ls-files -z -- '*.sh' '*.bash' '*.bats' | xargs -0 -r shellcheck --
     git ls-files -z -- '*.sh' '*.bash' '*.bats' | xargs -0 -r shfmt -i 4 -ci -sr -d --
 
 docs-check: build
     node scripts/quality/formats.mjs
+    git ls-files -z -- '*.yaml' '*.yml' | xargs -0 -r yamllint --strict -c scripts/quality/yamllint.yaml --
     actionlint -config-file scripts/quality/actionlint.yaml
     git ls-files -z -- '*.md' | xargs -0 -r typos --
     git ls-files -z -- '*.md' | xargs -0 -r lychee --offline --include-fragments --no-progress --

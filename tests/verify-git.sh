@@ -28,7 +28,7 @@ workflow="$(dirname "$gate")/../.github/workflows/rust-ci.yml"
 if [[ -f $workflow ]]; then
     grep -Fq '    needs: verify' "$workflow"
     grep -Fq '    if: always()' "$workflow"
-    grep -Fq 'run: test "${{ needs.verify.result }}" = success' "$workflow"
+    grep -Fq "run: test \"\${{ needs.verify.result }}\" = success" "$workflow"
 fi
 for state in skipped failure cancelled ''; do
     if test "$state" = success; then exit 1; fi

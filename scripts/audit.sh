@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Do not echo scanner payloads to public logs. Treat tool failures as blocking.
 set -euo pipefail
-if ! cargo audit --version | grep -Eq ' 0\.23\.0$'; then
+if ! version=$(cargo audit --version) || [[ $version != *" 0.23.0" ]]; then
     echo 'Run bootstrap.sh to install the pinned Cargo Audit.' >&2
     exit 1
 fi

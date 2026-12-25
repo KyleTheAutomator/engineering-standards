@@ -5,10 +5,11 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 [[ $(uname -sm) == "Linux x86_64" ]] || exit 1
 # Reject redirected installation paths before writing to the workspace.
-for path in target target/tools target/npm-cache target/tools/{docs,bats-1.14.0,node-v24.24.0-linux-x64}; do
+for path in target target/tools target/npm-cache target/uv-cache target/tools/{yaml,docs,bats-1.14.0,node-v24.24.0-linux-x64}; do
     [[ ! -L "$path" ]] || exit 1
 done
 if [[ ${1:-} != links ]]; then
+    [[ -f scripts/quality/requirements.txt ]] || exit 1
     for manifest in package{,-lock}.json; do
         [[ -f "scripts/quality/$manifest" && ! -L "target/tools/docs/$manifest" ]] || {
             echo "Check scripts/quality/$manifest and its installation destination" >&2
@@ -51,6 +52,18 @@ fetch gitleaks 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb 
     https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
 fetch cargo-audit 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811 \
     https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/cargo-audit-x86_64-unknown-linux-musl-v0.23.0.tgz
+fetch shellcheck 11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e \
+    https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz
+fetch uv 5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9 \
+    https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-gnu.tar.gz
+# Use the existing interpreter and wheel-only, hash-locked packages in a local environment.
+export UV_CACHE_DIR="$PWD/target/uv-cache" UV_PYTHON_DOWNLOADS=never
+timeout 30 target/tools/uv --no-config venv --no-python-downloads --allow-existing \
+    --python /usr/bin/python3 target/tools/yaml
+timeout 120 target/tools/uv --no-config pip sync --no-python-downloads --only-binary :all: \
+    --python target/tools/yaml/bin/python --require-hashes scripts/quality/requirements.txt
+ln -sfn yaml/bin/yamllint target/tools/yamllint
+
 fetch shfmt f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41 \
     https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_amd64
 fetch actionlint 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 \
@@ -68,18 +81,6 @@ download e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17 \
     "https://nodejs.org/dist/v24.24.0/$node_dir.tar.xz"
 tar -xJf "$tmp/archive" -C target/tools
 ln -sfn "$node_dir/bin/node" target/tools/node
-# Reject redirected installation paths before writing to the workspace.
-for path in target target/tools target/npm-cache target/tools/{docs,bats-1.14.0,node-v24.24.0-linux-x64}; do
-    [[ ! -L "$path" ]] || exit 1
-done
-if [[ ${1:-} != links ]]; then
-    for manifest in package{,-lock}.json; do
-        [[ -f "scripts/quality/$manifest" && ! -L "target/tools/docs/$manifest" ]] || {
-            echo "Check scripts/quality/$manifest and its installation destination" >&2
-            exit 1
-        }
-    done
-fi
 mkdir -p target/tools/docs
 cp scripts/quality/package{,-lock}.json target/tools/docs/
 timeout 180 target/tools/node "target/tools/$node_dir/lib/node_modules/npm/bin/npm-cli.js" \

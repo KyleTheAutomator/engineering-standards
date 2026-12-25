@@ -91,8 +91,8 @@ See the [release rehearsal](docs/release-rehearsal.md) for offline checks and re
 `standards doctor` inspects PATH metadata and the project baseline without invoking tools.
 Only after reviewing the checkout, PATH and LLVM overrides, run `standards doctor --trusted`.
 It runs five-second, output-limited version probes against the pinned Rust compiler, Cargo, Just,
-Lefthook, Gitleaks, Cargo Audit, Cargo Deny, cargo-llvm-cov, Bats, shfmt, typos, Lychee, actionlint
-and Node.js. It verifies llvm-cov and
+Lefthook, Gitleaks, Cargo Audit, Cargo Deny, cargo-llvm-cov, Bats, shfmt, ShellCheck,
+yamllint, uv, typos, Lychee, actionlint and Node.js. It verifies llvm-cov and
 llvm-profdata from LLVM_COV and LLVM_PROFDATA or the compiler's llvm-tools-preview location.
 
 Run `standards verify` only for trusted code. It starts Just under the Linux timeout supervisor.
