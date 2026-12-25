@@ -4,6 +4,11 @@
 
 ### Added
 
+- Declare Rust 1.85.0 for the CLI and pin development to 1.99.0 with matching LLVM tools.
+- Verify Ubuntu 26.04 alongside 24.04 and 22.04, test the project minimum and check stable weekly.
+  Consumers must declare a root package Rust minimum before adopting this workflow.
+- Cancel superseded PR verification while keeping main and scheduled runs independent.
+
 - Verify pinned tool versions on request and bound child verification and downloads.
 - Verify PR metadata, prohibited files, dependency graphs and attribution alongside both advisory checks.
 - Add offline release planning and candidate checks without publication authority.
