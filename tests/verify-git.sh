@@ -12,7 +12,7 @@ git config user.name Fixture
 git config user.email test@example.invalid
 
 reject() {
-    if bash "$gate" "$@" >/dev/null 2>&1; then
+    if bash "$gate" "$@" > /dev/null 2>&1; then
         echo "unexpected success for $1" >&2
         exit 1
     fi

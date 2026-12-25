@@ -41,6 +41,9 @@ review-snapshot:
     python3 scripts/dependencies.py --write
 
 gate-fixtures:
+    bats tests/bootstrap.bats tests/quality.bats
+    PYTHONPATH=scripts python3 -B tests/test_docs.py
+    node --test tests/formats.test.mjs
     bash tests/verify-git.sh
     bash tests/audit.sh
     python3 -B tests/dependencies.py
@@ -52,13 +55,21 @@ security: audit licenses
 docs:
     cargo doc --locked --no-deps
 
-docs-check:
+shell-check:
+    git ls-files -z -- '*.sh' '*.bash' '*.bats' | xargs -0 -r shfmt -i 4 -ci -sr -d --
+
+docs-check: build
+    node scripts/quality/formats.mjs
+    actionlint -config-file scripts/quality/actionlint.yaml
+    git ls-files -z -- '*.md' | xargs -0 -r typos --
+    git ls-files -z -- '*.md' | xargs -0 -r lychee --offline --include-fragments --no-progress --
+    python3 -B scripts/docs.py
     RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
 
 standards:
     standards check
 
-check: standards fmt-check lint build test gate-fixtures docs-check coverage security
+check: standards fmt-check lint build test shell-check gate-fixtures docs-check coverage security
 
 clean:
     cargo clean --profile dev

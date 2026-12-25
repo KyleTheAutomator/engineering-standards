@@ -12,6 +12,33 @@ Run bootstrap.sh and put target/tools on PATH. Run just setup to fetch the lockf
 install hooks. For a new graph, run just review-snapshot and review docs/dependency-inventory.txt
 before committing it. Verify with just check. Run just gate-fixtures for offline negative cases.
 
+## Shell and documentation checks
+
+Copy scripts/quality/ including both npm manifests, scripts/docs.py, tests/test_docs.py,
+tests/formats.test.mjs and both Bats files with the managed template update. Install curl,
+GNU tar, xz and coreutils before bootstrap. The Linux x86_64 bootstrap installs Node.js
+and runs lockfile-based npm ci with lifecycle scripts disabled and a three-minute deadline.
+The KaTeX override keeps the Markdown math parser on a patched release. Review npm audit,
+licenses and integrity hashes whenever the lock changes. Rerun bootstrap after updates.
+
+Run `just shell-check` for tracked Bash and Bats files including templates. Use
+`just docs-check` for Markdown style, spelling, relative links and anchors, workflow lint,
+YAML, JSON, TOML, Mermaid and warning-free rustdoc. Use the installed Prettier binary under
+target/tools/docs/node_modules/.bin with `--no-config --no-editorconfig --single-quote
+--print-width 100`. Keep the generated npm lock in npm format. Use .schema.json for schemas
+and a relative path to a tracked JSON schema in `$schema` for instances. Validation supports
+draft 7, 2019-09 and 2020-12 without fetching references. The separate Wednesday workflow
+checks public HTTP and HTTPS links on the default branch. Review destinations before adoption.
+
+The pilot checks nonempty profile files, shell example syntax and issue references in code
+annotations. The source README exercises fixed commands in a temporary project. Consumer
+READMEs may include `standards doctor` for read-only inspection. Other application examples
+need project tests. Private repositories identify themselves with “repository is private”
+and document licensing in the README. Review API semantics, deferral approvals, issue status,
+visibility and threat model scope manually. For Rust changes under src/, add an Unreleased
+bullet or give the reason for internal work in a `Changelog-Not-Needed: reason` commit trailer.
+Preserve the trailer in the squash commit. Run `just gate-fixtures` for isolated failure cases.
+
 ## Compiler compatibility
 
 Use rustup from the repository root. A clean setup needs network access for toolchains, the

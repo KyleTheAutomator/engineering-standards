@@ -27,7 +27,8 @@ The [MIT license](LICENSE) covers this repository. Consuming projects choose the
 
 The CLI requires Rust 1.85.0 or newer. On Linux x86_64, rustup reads rust-toolchain.toml and
 selects Rust 1.99.0 with Clippy, rustfmt and llvm-tools-preview for development. Review bootstrap.sh
-before running it. It downloads pinned, checksum-verified development tools into target/tools.
+and scripts/quality/package-lock.json before running it. It installs pinned development tools
+under target/tools after verifying archive checksums and package integrity.
 See the [verification guide](docs/verification.md) for minimum and current stable checks.
 
 ```bash
@@ -90,22 +91,23 @@ See the [release rehearsal](docs/release-rehearsal.md) for offline checks and re
 `standards doctor` inspects PATH metadata and the project baseline without invoking tools.
 Only after reviewing the checkout, PATH and LLVM overrides, run `standards doctor --trusted`.
 It runs five-second, output-limited version probes against the pinned Rust compiler, Cargo, Just,
-Lefthook, Gitleaks, Cargo Audit, Cargo Deny and cargo-llvm-cov. It verifies llvm-cov and
+Lefthook, Gitleaks, Cargo Audit, Cargo Deny, cargo-llvm-cov, Bats, shfmt, typos, Lychee, actionlint
+and Node.js. It verifies llvm-cov and
 llvm-profdata from LLVM_COV and LLVM_PROFDATA or the compiler's llvm-tools-preview location.
 
 Run `standards verify` only for trusted code. It starts Just under the Linux timeout supervisor.
 Use Ctrl+C to cancel the process group. The default 900-second deadline may be shortened with
 STANDARDS_VERIFY_SECONDS. After a five-second termination grace period the supervisor can force
-termination. Each bootstrap download has a five-second connect timeout, 60-second attempt limit
+termination. Each curl download has a five-second connect timeout, 60-second attempt limit
 and a 120-second retry window.
 
-| Result | Meaning |
-| --- | --- |
-| 0 | Requested operation passed within its documented scope |
-| 1 | Usage, configuration or check failure |
-| 124 | Verification deadline reached |
-| 125–127 | Supervisor or invocation failure |
-| 128 and above | Interrupted or forcibly terminated operation |
+| Result        | Meaning                                                |
+| ------------- | ------------------------------------------------------ |
+| 0             | Requested operation passed within its documented scope |
+| 1             | Usage, configuration or check failure                  |
+| 124           | Verification deadline reached                          |
+| 125–127       | Supervisor or invocation failure                       |
+| 128 and above | Interrupted or forcibly terminated operation           |
 
 TOOL-001 indicates missing, non-executable or failing tools. TOOL-002 indicates a version mismatch
 and TOOL-003 indicates incompatible LLVM tools. VERIFY-001 indicates a deadline or supervisor

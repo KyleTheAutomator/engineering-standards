@@ -4,6 +4,8 @@
 
 ### Added
 
+- Check Bash, documentation examples, internal links and configuration in the Rust pilot.
+  Copy the updated scripts and test fixtures before rerunning bootstrap.
 - Declare Rust 1.85.0 for the CLI and pin development to 1.99.0 with matching LLVM tools.
 - Verify Ubuntu 26.04 alongside 24.04 and 22.04, test the project minimum and check stable weekly.
   Consumers must declare a root package Rust minimum before adopting this workflow.
