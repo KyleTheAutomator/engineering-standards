@@ -4,6 +4,9 @@
 
 ### Added
 
+- Verify owner-signed SSH release tags against an external public key and current remote refs.
+  Artifact checks now require RELEASE_SSH_PUBLIC_KEY. Publication remains disabled.
+
 - Generate and check supplemental language and workload recipes without replacing project files.
 - Screen Cargo patch evidence and schedule maintenance reviews and optimized tests.
 - Build unsigned Linux rehearsal packages with checksums, dependency metadata and payload tests.

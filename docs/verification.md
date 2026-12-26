@@ -74,7 +74,9 @@ and the shared workflow revision together.
 Aim for lightweight checks within one minute, static analysis within three, PR verification
 within ten and compatibility within twenty. Each matrix job times out after twenty minutes.
 Review the [CI-002 retention requirements](../standards/core/delivery.md) separately. This
-workflow uploads no artifacts and leaves repository retention settings unchanged.
+workflow uploads no artifacts. The standards repository uses a 14-day Actions retention
+default. Set PR builds to seven days if introduced. Plan separate storage for 90-day
+benchmarks and lifetime release evidence before enabling those outputs.
 
 ## Git and review
 

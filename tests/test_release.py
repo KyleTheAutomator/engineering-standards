@@ -1,5 +1,6 @@
 """Offline release planning and rejection cases. Never create signing credentials."""
 
+import base64
 import hashlib
 import json
 import subprocess
@@ -7,7 +8,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from release_check import check_artifacts, check_plan, check_tag
+from unittest import mock
+
+from verify_owner import verify
+from release_check import owner_key, check_artifacts, check_plan, check_tag
 
 CHANGELOG = """## [Unreleased]
 
@@ -144,6 +148,74 @@ class ArtifactTests(unittest.TestCase):
                 check_tag(self.root, tag, git("rev-parse", tag))
         with self.assertRaises(ValueError):
             check_tag(self.root, "v1.0.1", "0" * 40)
+
+
+
+class OwnerTests(unittest.TestCase):
+    def test_key_pin_rejects_substitution(self) -> None:
+        key = "ssh-ed25519 " + "A" * 68
+        for invalid in ("", "ssh-rsa AAA", key + "\n" + key, key + " comment", key):
+            with self.assertRaises(ValueError):
+                owner_key(invalid)
+        prefix = bytes.fromhex("0000000b") + b"ssh-ed25519" + bytes.fromhex("00000020")
+        encoded = base64.b64encode(prefix + bytes(range(32))).decode()
+        self.assertEqual(owner_key("ssh-ed25519 " + encoded), "ssh-ed25519 " + encoded)
+
+    def test_only_the_pinned_signer_can_pass(self) -> None:
+        tag, sha, oid = "v1.2.3", "a" * 40, "b" * 40
+        header = f"object {sha}\ntype commit\ntag {tag}\n"
+        signature = "-----BEGIN SSH SIGNATURE-----\nfixture\n-----END SSH SIGNATURE-----"
+        prefix = bytes.fromhex("0000000b") + b"ssh-ed25519" + bytes.fromhex("00000020")
+        public = "ssh-ed25519 " + base64.b64encode(prefix + bytes(range(32))).decode()
+        calls = []
+        annotation = header + signature
+        reject = False
+
+        def execute(argv: list[str], **kwargs: object) -> str:
+            self.assertEqual(argv[:2], ["git", "--no-replace-objects"])
+            if argv[2] == "rev-parse":
+                return sha if argv[3] == "HEAD" else oid
+            if argv[2] == "cat-file":
+                return "tag" if argv[3] == "-t" else annotation
+            self.assertEqual(argv[-2:], ["verify-tag", oid])
+            self.assertIn("gpg.ssh.program=/usr/bin/ssh-keygen", argv)
+            self.assertIn("gpg.minTrustLevel=fully", argv)
+            self.assertTrue(argv[3].startswith("gpg.ssh.allowedSignersFile="))
+            allowed = Path(argv[3].split("=", 1)[1])
+            self.assertEqual(allowed.read_text(), f'owner namespaces="git" {public}\n')
+            calls.append(allowed)
+            if reject:
+                raise subprocess.CalledProcessError(1, argv)
+            return ""
+
+        with mock.patch("subprocess.check_output", side_effect=execute), \
+                mock.patch.dict("os.environ", RELEASE_SSH_PUBLIC_KEY=public):
+            self.assertEqual(check_tag(Path.cwd(), tag, oid), sha)
+            reject = True
+            with self.assertRaises(subprocess.CalledProcessError):
+                check_tag(Path.cwd(), tag, oid)
+            for annotation in (header + signature + "\n" + signature,
+                               header + signature.replace("SSH", "PGP"),
+                               header.replace(sha, oid) + signature):
+                with self.assertRaises(ValueError):
+                    check_tag(Path.cwd(), tag, oid)
+            self.assertEqual(len(calls), 2)
+            self.assertFalse(any(path.exists() for path in calls))
+
+    def test_owner_and_remote_binding(self) -> None:
+        sha, oid = "a" * 40, "b" * 40
+        metadata = '{"packages":[{"version":"1.2.3"}]}'
+        refs = f"{sha}\trefs/heads/main\n{oid}\trefs/tags/v1.2.3\n"
+        with mock.patch("verify_owner.check_tag", return_value=sha):
+            with mock.patch("subprocess.check_output", side_effect=[metadata, refs]):
+                verify("v1.2.3", oid)
+            for changed in ("", refs.replace(sha, oid), refs.replace(oid, sha)):
+                with mock.patch("subprocess.check_output", side_effect=[metadata, changed]):
+                    with self.assertRaises(ValueError):
+                        verify("v1.2.3", oid)
+            with mock.patch("subprocess.check_output", return_value=metadata):
+                with self.assertRaises(ValueError):
+                    verify("v1.2.4", oid)
 
 
 if __name__ == "__main__":
