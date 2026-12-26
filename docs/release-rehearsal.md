@@ -3,6 +3,28 @@
 Publication is disabled. This repository has no publishing job, deployment token or automated
 signer. Neither a successful rehearsal nor a file in a pull request grants release approval.
 
+## Owner controls
+
+The repository reserves creation of `v*` tags for the owner. A separate ruleset blocks
+updates and deletion without bypass actors. GitHub tag rules do not prove signer identity.
+The `release` environment permits only matching tags and requires owner review, including
+when the owner started the run. Administrator bypass is disabled. No publishing job exists.
+
+Before tagging, the owner must register a dedicated Ed25519 SSH signing key and verify its
+fingerprint independently. Keep the private key outside CI and agent access. Set the repository
+Actions variable `RELEASE_SSH_PUBLIC_KEY` to the public key type and base64 data only, on one
+line without a comment. Record the verified fingerprint separately. For local artifact checks
+export the same public value from an independent trusted source. Do not read it from a candidate.
+Missing keys, multiple keys and non-SSH signatures fail closed.
+
+After release review and explicit authorization, the owner signs an annotated tag on the exact
+verified main commit using a separate trusted signing workstation. Record the tag object SHA
+independently before pushing. Confirm the version and signature locally first because the
+remote tag cannot be moved. Run **Verify release owner** on main with the tag name and tag
+object SHA while main is still at that commit. The read-only job checks the signature, version
+and remote refs. It has no deployment privileges. Require a fresh check inside any future
+approved publication workflow before requesting environment approval.
+
 ## Prepare a release PR
 
 Review the actual API, protocol, configuration, data and CLI changes against the previous release.
@@ -64,9 +86,9 @@ python3 scripts/release_check.py /path/to/plan.json \
 ```
 
 The tool checks an annotated v-prefixed tag bound to HEAD and runs git verify-tag. It rejects
-lightweight tags, unsigned tags, changed objects and inconsistent source references. A verifier
-must separately validate signer identity against an independently managed trust list, confirm the
-same remote protected tag and main revision, and reject reused versions. Never expose private
+lightweight tags, unsigned tags, changed objects and inconsistent source references. It requires
+the externally pinned SSH key. Independently verify the pin, remote protection, current
+main revision and absence of a prior release for this version. Never expose private
 keys to the build, agent or PR workflow.
 
 The flat candidate directory contains a compressed binary archive, applicable .deb packages,

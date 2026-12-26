@@ -1,0 +1,35 @@
+name: Verify release owner
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Reviewed version tag
+        required: true
+        type: string
+      object:
+        description: Independently recorded annotated tag object SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the main workflow and a configured signer
+        env:
+          OWNER_KEY: ${{ vars.RELEASE_SSH_PUBLIC_KEY }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test -n "$OWNER_KEY"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the tag signature and current remote refs
+        env:
+          RELEASE_SSH_PUBLIC_KEY: ${{ vars.RELEASE_SSH_PUBLIC_KEY }}
+          TAG: ${{ inputs.tag }}
+          OBJECT: ${{ inputs.object }}
+        run: python3 -B scripts/verify_owner.py --tag="$TAG" --object="$OBJECT"

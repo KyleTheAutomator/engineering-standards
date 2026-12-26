@@ -1,11 +1,14 @@
 """Offline release rehearsal. No tag creation, signing, publication or approval authority."""
 
 import argparse
+import base64
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -64,22 +67,40 @@ def check_deprecation(start: str, old: tuple[int, ...], entries: list[re.Match[s
             "Insufficient deprecation time")
 
 
+def owner_key(value: str) -> str:
+    """Accept only one raw Ed25519 public key. No options, principals or extra lines."""
+    require(bool(re.fullmatch(r"ssh-ed25519 [A-Za-z0-9+/]{68}", value)),
+            "Missing or malformed owner key")
+    blob = base64.b64decode(value.split()[1], validate=True)
+    prefix = bytes.fromhex("0000000b") + b"ssh-ed25519" + bytes.fromhex("00000020")
+    require(blob.startswith(prefix) and len(blob) == len(prefix) + 32, "Invalid SSH key")
+    return value
+
+
 def check_tag(root: Path, tag: str, expected_oid: str) -> str:
-    """Check a previously recorded tag in a trusted checkout. Signer authorization remains manual."""
+    """Check a previously recorded tag in a trusted checkout. Require a single externally pinned owner key."""
     def git(*args: str) -> str:
-        return subprocess.check_output(["git", *args], cwd=root, text=True,
+        return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=root, text=True,
                                        stderr=subprocess.PIPE, timeout=20).strip()
 
     require(bool(re.fullmatch("v" + VERSION, tag)), "Unexpected tag name")
+    require(bool(re.fullmatch("[a-f0-9]{40}", expected_oid)), "Expected full tag object ID")
     ref = f"refs/tags/{tag}"
     require(git("rev-parse", ref) == expected_oid, "Tag object changed")
     require(git("cat-file", "-t", expected_oid) == "tag", "Annotated tag required")
     commit = git("rev-parse", "HEAD")
     annotation = git("cat-file", "tag", expected_oid)
     require(annotation.startswith(f"object {commit}\ntype commit\ntag {tag}\n"), "Tag/source mismatch")
-    require(any(f"-----BEGIN {kind} SIGNATURE-----" in annotation for kind in ("SSH", "PGP")),
-            "Unsigned tag")
-    git("verify-tag", expected_oid)
+    markers = re.findall(r"^-----BEGIN .*?-----$", annotation, re.MULTILINE)
+    require(markers == ["-----BEGIN SSH SIGNATURE-----"] and
+            annotation.endswith("-----END SSH SIGNATURE-----"), "Expected one SSH signature")
+    key = owner_key(os.environ.get("RELEASE_SSH_PUBLIC_KEY", ""))
+    with tempfile.TemporaryDirectory() as tmp:
+        allowed = Path(tmp).resolve() / "allowed_signers"
+        allowed.write_text(f'owner namespaces="git" {key}\n', encoding="ascii")
+        git("-c", f"gpg.ssh.allowedSignersFile={allowed}",
+            "-c", "gpg.ssh.program=/usr/bin/ssh-keygen",
+            "-c", "gpg.minTrustLevel=fully", "verify-tag", expected_oid)
     return commit
 
 
@@ -135,7 +156,7 @@ def main() -> None:
         rows = Path("docs/dependency-inventory.txt").read_text().splitlines()
         components = {row[0] for row in map(json.loads, rows) if row[2] != "workspace"}
         check_artifacts(args.artifacts, commit, components, Path("target/THIRD_PARTY_NOTICES").read_bytes())
-    print("Dry run only. Owner approvals and signer trust remain unverified. Publication disabled.")
+    print("Dry run only. Release approval remains independent. Publication disabled.")
 
 
 if __name__ == "__main__":
