@@ -45,7 +45,7 @@ Use a local JSON review plan. For a patch after a published 0.1.0 the inputs wou
 ```
 
 Run `python3 scripts/release_check.py /path/to/plan.json` in the trusted candidate checkout.
-The current Unreleased-only changelog intentionally fails this preflight. For the first
+A changelog with only Unreleased entries fails this preflight. For the first
 0.1.0 release use previous 0.0.0 and class minor. Supported increments are patch, minor
 and major on numeric versions. Prereleases require separate channel review.
 
