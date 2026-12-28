@@ -17,7 +17,8 @@ def notices(package: dict[str, Any]) -> str:
     """Preserve upstream license texts. Unknown layouts require explicit review."""
     root = Path(package["manifest_path"]).parent
     paths = sorted(
-        p for p in root.iterdir()
+        p
+        for p in root.iterdir()
         if p.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "COPYRIGHT", "NOTICE"))
     )
     if not any(p.name.upper().startswith(("LICENSE", "LICENCE", "COPYING")) for p in paths):
@@ -45,10 +46,13 @@ def inventory(data: dict[str, Any]) -> tuple[str, str]:
         package = packages[key]
         kinds = {kind for target in package["targets"] for kind in target["kind"]}
         hooks = sorted(kinds & {"custom-build", "proc-macro"})
-        edges = sorted({
-            f"{names[dep['pkg']]}:{info['kind'] or 'normal'}"
-            for dep in node["deps"] for info in dep["dep_kinds"]
-        })
+        edges = sorted(
+            {
+                f"{names[dep['pkg']]}:{info['kind'] or 'normal'}"
+                for dep in node["deps"]
+                for info in dep["dep_kinds"]
+            }
+        )
         digest = "workspace"
         if key not in data["workspace_members"]:
             if package["source"] != REGISTRY or not package["license"]:
@@ -56,8 +60,14 @@ def inventory(data: dict[str, Any]) -> tuple[str, str]:
             text = notices(package)
             digest = hashlib.sha256(text.encode()).hexdigest()
             bundle.append(f"{names[key]} ({package['license']})\n{text}\n")
-        fields = [names[key], package["license"] or "private", digest,
-                  sorted(node["features"]), hooks, edges]
+        fields = [
+            names[key],
+            package["license"] or "private",
+            digest,
+            sorted(node["features"]),
+            hooks,
+            edges,
+        ]
         lines.append(json.dumps(fields, separators=(",", ":")))
     if not lines:
         raise ValueError("empty dependency graph")
@@ -70,9 +80,19 @@ def main() -> None:
     parser.add_argument("--write", action="store_true", help="refresh the review snapshot")
     args = parser.parse_args()
     result = subprocess.run(
-        ["cargo", "metadata", "--locked", "--offline", "--format-version", "1",
-         "--filter-platform", TARGET],
-        check=True, capture_output=True, timeout=60,
+        [
+            "cargo",
+            "metadata",
+            "--locked",
+            "--offline",
+            "--format-version",
+            "1",
+            "--filter-platform",
+            TARGET,
+        ],
+        check=True,
+        capture_output=True,
+        timeout=60,
     )
     snapshot, bundle = inventory(json.loads(result.stdout))
     output = Path("target/THIRD_PARTY_NOTICES")

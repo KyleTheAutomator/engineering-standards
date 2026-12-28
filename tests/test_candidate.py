@@ -1,12 +1,16 @@
 """Unsigned payload generation and rejection tests without permissions or network."""
 
 import json
+import os
+import runpy
 import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from candidate import bom, assemble, rehearse_restore, verify_payloads
+import candidate
+from candidate import assemble, bom, rehearse_restore, verify_payloads
 
 ROWS = [
     ["standards@0.1.0", "MIT", "workspace", [], [], ["one@1.0.0:normal"]],
@@ -16,6 +20,42 @@ ROWS = [
 
 
 class Candidate(unittest.TestCase):
+    def test_rehearsal_requires_clean_source_and_locked_offline_build(self) -> None:
+        script = str(Path(candidate.__file__).resolve())
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp):
+            original = Path.cwd()
+            self.addCleanup(os.chdir, original)
+            os.chdir(tmp)
+            Path("target").mkdir()
+            Path("docs").mkdir()
+            Path("docs/dependency-inventory.txt").write_text(
+                "\n".join(json.dumps(row) for row in ROWS)
+            )
+            Path("LICENSE").write_bytes(b"license")
+            Path("target/THIRD_PARTY_NOTICES").write_bytes(b"notices")
+            with (
+                patch("subprocess.check_output", side_effect=["a" * 40, b"modified"]),
+                self.assertRaisesRegex(ValueError, "Clean checkout"),
+            ):
+                candidate.main()
+            cargo = Path(tmp) / "cargo"
+            cargo.write_text(
+                "#!/bin/sh\nset -eu\n"
+                'test "$1 $2 $3 $4" = "build --locked --offline --release"\n'
+                'mkdir -p "$8/$6/release"\n'
+                'echo fixture > "$8/$6/release/standards"\n'
+            )
+            cargo.chmod(0o755)
+            with (
+                patch.dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"]),
+                patch("subprocess.check_output", side_effect=["a" * 40, b""]),
+            ):
+                runpy.run_path(script, run_name="__main__")
+            (output,) = Path("target").glob("rehearsal-*/candidate")
+            self.assertEqual(
+                json.loads((output / "provenance.json").read_bytes())["commit"], "a" * 40
+            )
+
     def test_complete_dependency_graph(self) -> None:
         data = bom(ROWS)
         self.assertEqual(len(data["components"]), 2)
@@ -37,15 +77,26 @@ class Candidate(unittest.TestCase):
             verify_payloads(out, binary, ROWS, b"notices", "a" * 40)
             # Minimal Ubuntu images exclude most documentation except copyright.
             installed = root / "installed"
-            subprocess.run(["dpkg-deb", "--extract", next(out.glob("*.deb")), installed],
-                           check=True, timeout=60)
+            subprocess.run(
+                ["dpkg-deb", "--extract", next(out.glob("*.deb")), installed],
+                check=True,
+                timeout=60,
+            )
             copyright_file = installed / "usr/share/doc/standards/copyright"
-            self.assertEqual(copyright_file.read_bytes(),
-                             Path("LICENSE").read_bytes() + b"\nThird-party notices\n\nnotices")
+            self.assertEqual(
+                copyright_file.read_bytes(),
+                Path("LICENSE").read_bytes() + b"\nThird-party notices\n\nnotices",
+            )
             with self.assertRaises(FileExistsError):
                 assemble(out, binary, ROWS, b"notices", "a" * 40)
-            for name in ("LICENSE", "sbom.cdx.json", "SHA256SUMS", "provenance.json",
-                         next(out.glob("*.deb")).name, next(out.glob("*.tar.gz")).name):
+            for name in (
+                "LICENSE",
+                "sbom.cdx.json",
+                "SHA256SUMS",
+                "provenance.json",
+                next(out.glob("*.deb")).name,
+                next(out.glob("*.tar.gz")).name,
+            ):
                 item = out / name
                 saved = item.read_bytes()
                 item.write_bytes(b"invalid")

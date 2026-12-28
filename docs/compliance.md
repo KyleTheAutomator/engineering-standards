@@ -16,8 +16,9 @@ language or target does not establish coverage elsewhere.
    The [owner verification](https://github.com/KyleTheAutomator/engineering-standards/actions/runs/51897662526)
    passed. Later changes on main require their own release review. See the
    [release rehearsal](release-rehearsal.md) for the remaining publication controls.
-2. **Verify Python automation.** The repository runs Python fixtures, but its own scripts
-   lack the complete PY-001 toolchain (#28). Verify them independently of generated consumer recipes.
+2. **Verify Python automation.** At the reviewed revision the repository lacked the
+   complete PY-001 toolchain. See [Python verification](verification.md#python-automation)
+   for the checks added under #28 and record the verified revision in the tracker.
 3. **Record scheduled and consumer results.** Check [maintenance](maintenance.md) outcomes,
    [dependency proposals](dependency-updates.md) and [native profiles](onboarding.md).
    Review each adopter's branch rules, tool provenance, approvals and deployment risks.

@@ -1,0 +1,54 @@
+[project]
+name = "standards-verification"
+version = "0.0.0"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "coverage>=7.10",
+    "mypy>=1.17",
+    "pytest>=8.4",
+    "ruff>=0.12",
+]
+
+audit = ["pip-audit>=2.9", "filelock>=4.3"]
+
+[tool.uv.dependency-groups]
+audit = {requires-python = ">=3.11"}
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.ruff]
+line-length = 100
+cache-dir = "target/ruff"
+target-version = "py310"
+
+[tool.ruff.lint]
+extend-select = ["I"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+mypy_path = "scripts"
+cache_dir = "target/mypy"
+warn_unused_configs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py", "dependencies.py"]
+pythonpath = ["scripts"]
+cache_dir = "target/pytest"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["scripts"]
+data_file = "target/.coverage-python"
+patch = ["subprocess"]
+
+[tool.coverage.report]
+show_missing = true
+precision = 2

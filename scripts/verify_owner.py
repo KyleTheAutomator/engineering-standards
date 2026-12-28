@@ -13,17 +13,26 @@ REMOTE = "https://github.com/KyleTheAutomator/engineering-standards.git"
 
 def verify(tag: str, oid: str) -> None:
     commit = check_tag(Path.cwd(), tag, oid)
-    metadata = json.loads(subprocess.check_output(
-        ["cargo", "metadata", "--offline", "--no-deps", "--locked", "--format-version", "1"],
-        timeout=60, stderr=subprocess.PIPE))
-    package, = metadata["packages"]
+    metadata = json.loads(
+        subprocess.check_output(
+            ["cargo", "metadata", "--offline", "--no-deps", "--locked", "--format-version", "1"],
+            timeout=60,
+            stderr=subprocess.PIPE,
+        )
+    )
+    (package,) = metadata["packages"]
     require(tag == "v" + package["version"], "Wrong package version")
     ref = "refs/tags/" + tag
     refs = subprocess.check_output(
         ["git", "ls-remote", "--refs", REMOTE, "refs/heads/main", ref],
-        text=True, timeout=30, stderr=subprocess.PIPE).splitlines()
-    require(sorted(refs) == sorted([f"{commit}\trefs/heads/main", f"{oid}\t{ref}"]),
-            "Remote tag or main changed")
+        text=True,
+        timeout=30,
+        stderr=subprocess.PIPE,
+    ).splitlines()
+    require(
+        sorted(refs) == sorted([f"{commit}\trefs/heads/main", f"{oid}\t{ref}"]),
+        "Remote tag or main changed",
+    )
 
 
 if __name__ == "__main__":

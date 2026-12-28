@@ -11,8 +11,12 @@ from typing import Any
 from dependencies import REGISTRY, SNAPSHOT
 
 REPO = "KyleTheAutomator/engineering-standards"
-JOBS = {"rust / quality-gate", "rust / verify (ubuntu-22.04)",
-        "rust / verify (ubuntu-24.04)", "rust / verify (ubuntu-26.04)"}
+JOBS = {
+    "rust / quality-gate",
+    "rust / verify (ubuntu-22.04)",
+    "rust / verify (ubuntu-24.04)",
+    "rust / verify (ubuntu-26.04)",
+}
 # Keep all other crates, including native bindings and security dependencies, in manual review.
 CANDIDATES = {"itoa", "equivalent"}
 SEMVER = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
@@ -25,9 +29,16 @@ PACKAGE = re.compile(
 def git(*args: str) -> str:
     """Use committed objects, ignoring replacement refs and inherited hook locations."""
     return subprocess.check_output(
-        ["git", "--no-replace-objects", *args], timeout=15, stderr=subprocess.DEVNULL,
-        env={"PATH": os.environ["PATH"], "GIT_CONFIG_GLOBAL": "/dev/null",
-             "GIT_CONFIG_NOSYSTEM": "1", "GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1"},
+        ["git", "--no-replace-objects", *args],
+        timeout=15,
+        stderr=subprocess.DEVNULL,
+        env={
+            "PATH": os.environ["PATH"],
+            "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_ALLOW_PROTOCOL": "",
+            "GIT_NO_LAZY_FETCH": "1",
+        },
     ).decode("utf-8")
 
 
@@ -35,31 +46,48 @@ def checks(data: dict[str, Any], base: str, head: str) -> None:
     """Bind the pull request, workflow and every required job to the same candidate."""
     pr, run, jobs = data["pr"], data["run"], data["jobs"]
     if not (
-        type(pr["number"]) is int and pr["number"] > 0 and isinstance(pr["labels"], list)
-        and pr["state"] == "open" and pr["draft"] is False and pr["mergeable_state"] == "clean"
-        and pr["user"]["login"] == "dependabot[bot]" and pr["base"]["ref"] == "main"
+        type(pr["number"]) is int
+        and pr["number"] > 0
+        and isinstance(pr["labels"], list)
+        and pr["state"] == "open"
+        and pr["draft"] is False
+        and pr["mergeable_state"] == "clean"
+        and pr["user"]["login"] == "dependabot[bot]"
+        and pr["base"]["ref"] == "main"
         and pr["head"]["ref"].startswith("dependabot/cargo/")
-        and pr["base"]["sha"] == base and pr["head"]["sha"] == head
+        and pr["base"]["sha"] == base
+        and pr["head"]["sha"] == head
         and pr["base"]["repo"]["full_name"] == pr["head"]["repo"]["full_name"] == REPO
         and all(label["name"] in {"dependencies", "rust", "cargo"} for label in pr["labels"])
     ):
         raise ValueError("PR requires manual review")
     links = run["pull_requests"]
     if not (
-        type(run["id"]) is int and run["id"] > 0 and isinstance(links, list)
-        and run["repository"]["full_name"] == REPO and run["head_sha"] == head
-        and run["event"] == "pull_request" and run["path"] == ".github/workflows/ci.yml"
-        and run["status"] == "completed" and run["conclusion"] == "success"
-        and len(links) == 1 and links[0]["number"] == pr["number"]
-        and links[0]["base"]["sha"] == base and links[0]["head"]["sha"] == head
+        type(run["id"]) is int
+        and run["id"] > 0
+        and isinstance(links, list)
+        and run["repository"]["full_name"] == REPO
+        and run["head_sha"] == head
+        and run["event"] == "pull_request"
+        and run["path"] == ".github/workflows/ci.yml"
+        and run["status"] == "completed"
+        and run["conclusion"] == "success"
+        and len(links) == 1
+        and links[0]["number"] == pr["number"]
+        and links[0]["base"]["sha"] == base
+        and links[0]["head"]["sha"] == head
     ):
         raise ValueError("missing current verification")
     if not (
         jobs["total_count"] == len(jobs["jobs"]) == len(JOBS)
         and {job["name"] for job in jobs["jobs"]} == JOBS
-        and all(job["status"] == "completed" and job["conclusion"] == "success"
-                and job["head_sha"] == head and job["run_id"] == run["id"]
-                for job in jobs["jobs"])
+        and all(
+            job["status"] == "completed"
+            and job["conclusion"] == "success"
+            and job["head_sha"] == head
+            and job["run_id"] == run["id"]
+            for job in jobs["jobs"]
+        )
     ):
         raise ValueError("incomplete checks")
 
@@ -76,8 +104,11 @@ def patch(old: str, new: str) -> tuple[str, str, str]:
         after = change[2]
         major_minor, version = before.rsplit(".", 1)
         prefix, update = after.rsplit(".", 1)
-        if (prefix == major_minor and int(update) > int(version)
-                and new == old[:package.start()] + change[0] + old[package.end():]):
+        if (
+            prefix == major_minor
+            and int(update) > int(version)
+            and new == old[: package.start()] + change[0] + old[package.end() :]
+        ):
             return name, before, after
     raise ValueError("expected one reviewed patch")
 
@@ -91,13 +122,19 @@ def graph(old: str, new: str, name: str, before: str, after: str) -> None:
         package, license_id, notice, features, hooks, edges = json.loads(line)
         if package == source:
             found += 1
-            if hooks or edges or license_id not in {"MIT", "MIT OR Apache-2.0", "Apache-2.0 OR MIT"}:
+            if (
+                hooks
+                or edges
+                or license_id not in {"MIT", "MIT OR Apache-2.0", "Apache-2.0 OR MIT"}
+            ):
                 raise ValueError("manual review required")
             if not re.fullmatch("[a-f0-9]{64}", notice):
                 raise ValueError("missing notice")
             package = target
-        edges = [target + edge[len(source):] if edge.startswith(source + ":") else edge
-                 for edge in edges]
+        edges = [
+            target + edge[len(source) :] if edge.startswith(source + ":") else edge
+            for edge in edges
+        ]
         row = [package, license_id, notice, features, hooks, edges]
         expected.append(json.dumps(row, separators=(",", ":")) + "\n")
     if found != 1 or "".join(expected) != new:
@@ -114,9 +151,14 @@ def evaluate(base: str, head: str, evidence: dict[str, Any]) -> str:
         raise ValueError("active exception file")
     changes = git("diff", "--no-ext-diff", "--no-renames", "--raw", "-z", base, head, "--")
     fields = changes.split("\0")
-    if (len(fields) != 5 or set(fields[1::2]) != {"Cargo.lock", str(SNAPSHOT)}
-            or any(not line.startswith(":100644 100644 ") or not line.endswith(" M")
-                   for line in fields[:-1:2])):
+    if (
+        len(fields) != 5
+        or set(fields[1::2]) != {"Cargo.lock", str(SNAPSHOT)}
+        or any(
+            not line.startswith(":100644 100644 ") or not line.endswith(" M")
+            for line in fields[:-1:2]
+        )
+    ):
         raise ValueError("unexpected paths or modes")
 
     def blobs(path: str) -> tuple[str, str]:
@@ -146,6 +188,16 @@ if __name__ == "__main__":
         if len(raw) > 1_048_576:
             raise ValueError("oversized evidence")
         print(evaluate(args.base, args.head, json.loads(raw, object_pairs_hook=unique_fields)))
-    except (ValueError, TypeError, KeyError, IndexError, AttributeError, OSError,
-            subprocess.SubprocessError, RecursionError):
-        sys.exit("DEP-003 manual review required. Check revisions, inventory and verification evidence.")
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        IndexError,
+        AttributeError,
+        OSError,
+        subprocess.SubprocessError,
+        RecursionError,
+    ):
+        sys.exit(
+            "DEP-003 manual review required. Check revisions, inventory and verification evidence."
+        )

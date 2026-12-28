@@ -3,7 +3,7 @@ set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 default:
     @just --list
 
-setup:
+setup: python-setup
     cargo fetch --locked
     lefthook install
 
@@ -26,11 +26,23 @@ test:
     cargo test --locked
 
 coverage:
-    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts python3 tests/test_coverage.py
     cargo llvm-cov --locked --lcov --output-path target/coverage.info
     python3 scripts/coverage_gate.py
 
-audit:
+python-setup:
+    bash scripts/python-tools.sh setup
+
+python-check:
+    target/python/bin/ruff format --check scripts tests
+    target/python/bin/ruff check scripts tests
+    target/python/bin/mypy --strict scripts tests
+    target/python/bin/coverage erase
+    target/python/bin/python -B -m coverage run -m pytest -q
+    target/python/bin/coverage lcov -o target/python.info
+    python3 -B scripts/coverage_gate.py --python
+
+audit: python-setup
+    bash scripts/python-tools.sh audit
     bash scripts/audit.sh
 
 licenses:
@@ -40,20 +52,11 @@ licenses:
 review-snapshot:
     python3 scripts/dependencies.py --write
 
-gate-fixtures:
-    PYTHONPATH=scripts python3 -B tests/test_candidate.py
-    PYTHONPATH=scripts python3 -B tests/test_maintenance.py
-    python3 -B tests/test_eligibility.py
-    PYTHONPATH=scripts python3 -B tests/test_review_patch.py
-    PYTHONPATH=scripts python3 -B tests/test_profiles.py
-    python3 -B tests/test_native_profile.py
-    bats tests/bootstrap.bats tests/quality.bats
-    PYTHONPATH=scripts python3 -B tests/test_docs.py
+gate-fixtures: python-check
+    bats tests/bootstrap.bats tests/quality.bats tests/python-tools.bats
     node --test tests/formats.test.mjs
     bash tests/verify-git.sh
     bash tests/audit.sh
-    python3 -B tests/dependencies.py
-    PYTHONPATH=scripts python3 -B tests/test_release.py
 
 security: audit licenses
     gitleaks git . --redact --no-banner
@@ -77,7 +80,7 @@ docs-check: build
 standards:
     cargo run --quiet --locked -- check
 
-check: standards fmt-check lint build test shell-check gate-fixtures docs-check coverage security
+check: python-setup standards fmt-check lint build test shell-check gate-fixtures docs-check coverage security
 
 clean:
     cargo clean --profile dev
@@ -86,7 +89,7 @@ clean:
 release: security
     cargo build --release --locked
 
-extended: standards gate-fixtures licenses
+extended: python-setup standards gate-fixtures licenses
     cargo run --locked -- doctor --trusted
     cargo test --release --locked
     git diff --exit-code --no-ext-diff -- bootstrap.sh templates scripts/quality Cargo.lock

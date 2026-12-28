@@ -38,14 +38,14 @@ def read(path: Path, *, allow_empty: bool = False) -> str:
 
 def required(pin: str, readme: str) -> list[str]:
     # standards check validates the complete TOML manifest before this gate.
-    source = re.search(r'''^workflow\s*=\s*["'](source|pinned)["']''', pin, re.M)
-    projects = re.findall(r'''^project\s*=\s*["']([\w-]+)["']''', pin, re.M)
+    source = re.search(r"""^workflow\s*=\s*["'](source|pinned)["']""", pin, re.MULTILINE)
+    projects = re.findall(r"""^project\s*=\s*["']([\w-]+)["']""", pin, re.MULTILINE)
     if not source or not projects:
         raise ValueError("Missing workflow or project declaration")
     paths = list(COMMON)
-    if source[1] == "source" or not re.search(r"repository is private\b", readme, re.I):
+    if source[1] == "source" or not re.search(r"repository is private\b", readme, re.IGNORECASE):
         paths.extend(PUBLIC)
-    elif not re.search(r"\blicen[cs](?:e|ing)\b", readme, re.I):
+    elif not re.search(r"\blicen[cs](?:e|ing)\b", readme, re.IGNORECASE):
         raise ValueError("Document the private licensing policy")
     if set(projects) & {"mcp-server", "service", "web"}:
         paths.append(THREAT)
@@ -60,7 +60,7 @@ def annotations(path: str, text: str) -> None:
 
 
 def notes(text: str) -> list[str]:
-    sections = re.findall(r"^## (.+)$", text, re.M)
+    sections = re.findall(r"^## (.+)$", text, re.MULTILINE)
     if not sections or sections[0] != "[Unreleased]":
         raise ValueError("Start CHANGELOG.md with ## [Unreleased] after the title")
     for section in sections[1:]:
@@ -68,11 +68,11 @@ def notes(text: str) -> list[str]:
         if not release:
             raise ValueError("Use dated SemVer release headings")
         date.fromisoformat(release[1])
-    for heading in re.findall(r"^### (.+)$", text, re.M):
+    for heading in re.findall(r"^### (.+)$", text, re.MULTILINE):
         if heading not in {"Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"}:
             raise ValueError("Unknown changelog category")
-    active = re.split(r"^## ", text, flags=re.M)[1]
-    return re.findall(r"^- (\S.*)$", active, re.M)
+    active = re.split(r"^## ", text, flags=re.MULTILINE)[1]
+    return re.findall(r"^- (\S.*)$", active, re.MULTILINE)
 
 
 def changelog(base: str, current: str) -> None:
@@ -85,20 +85,30 @@ def changelog(base: str, current: str) -> None:
         return
     # Exclude the synthetic GitHub merge commit. The eventual squash body must
     # preserve the reason so verification on main reaches the same decision.
-    history = git("log", "--no-merges", "--format=%(trailers:key=Changelog-Not-Needed)",
-                  f"{base}..HEAD")
-    if not re.search(r"^Changelog-Not-Needed:[ \t]+\S.*$", history, re.M):
-        raise ValueError("DOC-002 add an Unreleased bullet or explain internal-only work "
-                         "with a Changelog-Not-Needed: reason commit trailer")
+    history = git(
+        "log", "--no-merges", "--format=%(trailers:key=Changelog-Not-Needed)", f"{base}..HEAD"
+    )
+    if not re.search(r"^Changelog-Not-Needed:[ \t]+\S.*$", history, re.MULTILINE):
+        raise ValueError(
+            "DOC-002 add an Unreleased bullet or explain internal-only work "
+            "with a Changelog-Not-Needed: reason commit trailer"
+        )
 
 
 def shell_examples(path: str, text: str) -> list[str]:
     commands: list[str] = []
-    for block in re.findall(r"^```(?:sh|bash)\s*\n(.*?)^```[ \t]*$", text, re.M | re.S):
+    for block in re.findall(
+        r"^```(?:sh|bash)\s*\n(.*?)^```[ \t]*$", text, re.MULTILINE | re.DOTALL
+    ):
         # Parse only. No shell expansion, environment startup scripts or command evaluation.
         result = subprocess.run(
-            ["/bin/bash", "--noprofile", "--norc", "-n"], input=block,
-            text=True, capture_output=True, env={}, timeout=5,
+            ["/bin/bash", "--noprofile", "--norc", "-n"],
+            check=False,
+            input=block,
+            text=True,
+            capture_output=True,
+            env={},
+            timeout=5,
         )
         if result.returncode:
             raise ValueError(f"Invalid shell syntax in {path}")
@@ -127,8 +137,14 @@ def rehearse(commands: list[str], source: bool, files: list[str]) -> None:
             dest.write_text(read(Path(name)), encoding="utf-8")
         for args in EXAMPLES.values() if source else [("doctor",)]:
             result = subprocess.run(
-                [str(binary), *args], cwd=root if source else Path.cwd(), stdin=subprocess.DEVNULL, capture_output=True,
-                env={"PATH": os.environ["PATH"]}, timeout=10, text=True,
+                [str(binary), *args],
+                check=False,
+                cwd=root if source else Path.cwd(),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                env={"PATH": os.environ["PATH"]},
+                timeout=10,
+                text=True,
             )
             if result.returncode:
                 raise ValueError(f"Failed documented example: standards {args[0]}")
@@ -143,10 +159,10 @@ def rehearse(commands: list[str], source: bool, files: list[str]) -> None:
 def main() -> None:
     pin = read(Path("standards.toml"))
     readme = read(Path("README.md"))
-    source = bool(re.search(r'''^workflow\s*=\s*["']source["']''', pin, re.M))
+    source = bool(re.search(r"""^workflow\s*=\s*["']source["']""", pin, re.MULTILINE))
     paths = required(pin, readme)
-    for path in paths:
-        read(Path(path))
+    for required_name in paths:
+        read(Path(required_name))
     changelog(baseline(), read(Path("CHANGELOG.md")))
     commands: list[str] = []
     for name in git("ls-files", "-z").split("\0"):
@@ -158,10 +174,31 @@ def main() -> None:
         if path.suffix == ".md":
             examples = shell_examples(name, read(path))
             commands.extend(cmd for cmd in examples if source or cmd.startswith("standards "))
-        if path.suffix in {".rs", ".sh", ".py", ".go", ".ts", ".tsx", ".sql", ".mjs", ".bats", ".bash"}:
+        if path.suffix in {
+            ".rs",
+            ".sh",
+            ".py",
+            ".go",
+            ".ts",
+            ".tsx",
+            ".sql",
+            ".mjs",
+            ".bats",
+            ".bash",
+        }:
             annotations(name, read(path, allow_empty=True))
-    files = [*paths, "standards.toml", "Cargo.toml", "Cargo.lock", "deny.toml", "Justfile",
-             ".editorconfig", "bootstrap.sh", "lefthook.yml", ".github/workflows/ci.yml"]
+    files = [
+        *paths,
+        "standards.toml",
+        "Cargo.toml",
+        "Cargo.lock",
+        "deny.toml",
+        "Justfile",
+        ".editorconfig",
+        "bootstrap.sh",
+        "lefthook.yml",
+        ".github/workflows/ci.yml",
+    ]
     if source:
         files.append(".github/workflows/rust-ci.yml")
     # Pinned doctor only inspects the real project, including its component directories.

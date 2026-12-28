@@ -485,6 +485,11 @@ fn upgrades_reviewed_profiles_without_replacing_project_recipes() {
         ),
         (
             "source",
+            include_str!("../templates/baseline/04535ad/Justfile.source"),
+            include_str!("../Justfile"),
+        ),
+        (
+            "source",
             include_str!("../templates/baseline/252019b/Justfile.source"),
             include_str!("../Justfile"),
         ),
