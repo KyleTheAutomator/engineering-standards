@@ -108,12 +108,31 @@ fn explains_rules_offline_and_reports_invalid_usage() {
     cli(root, "explain UNKNOWN", false);
     cli(root, "--help", true);
     cli(root, "invalid", false);
-    cli(root, "version", true);
+    let expected = format!("standards {}", env!("CARGO_PKG_VERSION"));
+    assert_eq!(cli(root, "version", true).trim(), expected);
+    assert_eq!(cli(root, "--version", true).trim(), expected);
     let msg = cli(root, "version --json", true);
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(&msg).unwrap()["ok"],
-        true
+        serde_json::from_str::<serde_json::Value>(&msg).unwrap(),
+        serde_json::json!({"ok": true, "message": expected})
     );
+}
+
+#[test]
+fn tooling_patch_preserves_the_signed_pilot_policy() {
+    let dir = fixture();
+    let root = dir.path();
+    cli(root, "init --language rust --project cli", true);
+    let pin = root.join("standards.toml");
+    let original = fs::read_to_string(&pin).unwrap();
+    assert!(original.starts_with(concat!(
+        "version = \"0.1.0\"\n",
+        "policy_revision = \"098f4b35184d3ac8c69c826fa348efcab6e0597a\"\n"
+    )));
+    assert!(cli(root, "check", true).contains("policy 0.1.0"));
+    assert!(cli(root, "update --dry-run", true).contains("No changes"));
+    assert!(cli(root, "update", true).contains("No changes"));
+    assert_eq!(fs::read_to_string(pin).unwrap(), original);
 }
 
 #[test]

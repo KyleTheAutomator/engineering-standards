@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
+This tooling patch keeps policy 0.1.0 and its reviewed revision. CLI flags, exit codes
+and JSON fields are unchanged. The version command reports 0.1.1. Publication remains
+disabled pending signed release verification and authenticated build provenance.
+
+Pilot users can keep their manifests. [Preview the update](docs/profiles.md), preserve
+local Just recipes and review any workflow changes. Pin both workflow references to
+the same reviewed tooling commit. For source verification, install dpkg-dev and provide
+a Python 3.11+ interpreter for the audit tool. The scripts still support Python 3.10.
+
 ### Fixed
 
 - Derive Debian runtime requirements from the staged executable and verify the package
@@ -11,6 +22,7 @@
 
 ### Changed
 
+- Allow read-only manual maintenance and external link checks on main.
 - Verify Python automation with locked wheels, Ruff, strict mypy, pytest, coverage.py and
   pip-audit. The audit tool needs a separate Python 3.11 or newer interpreter.
 - Update the TOML parser to 1.2.3 and remove the older duplicate Winnow dependency.

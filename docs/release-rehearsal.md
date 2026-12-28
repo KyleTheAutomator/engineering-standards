@@ -35,18 +35,20 @@ approved publication workflow before requesting environment approval.
 
 Review the actual API, protocol, configuration, data and CLI changes against the previous release.
 Update Cargo.toml and Cargo.lock together. Retain Unreleased and insert a dated changelog section,
-for example `## [0.1.1] - 2026-12-24`, with meaningful changes and migration guidance. Prior dated
+for example `## [0.1.1] - 2026-12-28`, with meaningful changes and migration guidance. Prior dated
 release sections must follow it. Run just review-snapshot and inspect dependency changes. Run
 just check and verify the reviewed CI head. Do not publish or sign from a developer checkout.
 
-Use a local JSON review plan. For a patch after a published 0.1.0 the inputs would be
+Use a local JSON review plan. For 0.1.1, use the previous signed pilot tag as the
+comparison point. No 0.1.0 packages were published. The CLI version is independent
+of the unchanged policy version in standards.toml.
 
 ```json
 {
   "previous": "0.1.0",
   "class": "patch",
   "breaking": false,
-  "compatibility": "The existing flags, exit codes and machine output are unchanged."
+  "compatibility": "The flags, exit codes, JSON fields and policy pin are unchanged. The CLI reports 0.1.1."
 }
 ```
 
