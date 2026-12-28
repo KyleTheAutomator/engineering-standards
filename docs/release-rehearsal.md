@@ -66,7 +66,7 @@ instructions, known limitations and supported-version commitments.
 ## Build a local rehearsal
 
 On a trusted, clean Linux x86_64 checkout, install the normal verification tools and
-`dpkg-deb` from the Ubuntu dpkg package. Run `just check` and then `just candidate`.
+`dpkg-deb` and `dpkg-shlibdeps` from the Ubuntu dpkg and dpkg-dev packages. Run `just check` and then `just candidate`.
 The recipe runs the security checks and locked release build. It creates a new directory
 under target for each rehearsal. A rehearsal does not require a changelog edit.
 This rehearsal is intentionally separate from the release plan and signed tag checks.
@@ -76,9 +76,15 @@ their contents to the built binary, license and notices without installing softw
 The CycloneDX 1.6 document includes direct, transitive and build dependencies for the reviewed
 Linux inventory. A disposable copy test restores a synthetic prior file and checks that adjacent data survives
 removal. This does not demonstrate a real package upgrade or downgrade.
-The local provenance record is unsigned. The Debian control record is for
-rehearsal only. Verify the maintainer, runtime dependencies and compatibility on each target
-before publishing anything. Do not distribute these outputs.
+The local provenance record is unsigned. Do not distribute these outputs.
+
+The repository's Ubuntu 22.04 Quality job also builds a candidate without publishing.
+Packaging runs dpkg-shlibdeps against the staged executable and checks the final
+Debian Depends and Maintainer fields. The supported runtime libraries are libc6 and
+libgcc-s1. Review any new dependency, scanner warning or loader diagnostic before
+distribution. Building on a newer system may raise the required glibc version.
+Check /usr/bin/timeout on each Ubuntu image for the trusted verification commands.
+The full development toolchain remains a separate prerequisite for project verification.
 
 ## Check the candidate
 

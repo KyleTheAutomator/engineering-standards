@@ -83,6 +83,9 @@ jobs:
       - run: just check
         env:
           COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+      - name: Rehearse the source package on the oldest supported Ubuntu
+        if: inputs.tooling-revision == '' && matrix.os == 'ubuntu-22.04'
+        run: just candidate
   quality-gate:
     runs-on: ubuntu-24.04
     needs: verify

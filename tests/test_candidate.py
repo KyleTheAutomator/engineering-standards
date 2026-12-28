@@ -3,6 +3,7 @@
 import json
 import os
 import runpy
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -43,7 +44,7 @@ class Candidate(unittest.TestCase):
                 "#!/bin/sh\nset -eu\n"
                 'test "$1 $2 $3 $4" = "build --locked --offline --release"\n'
                 'mkdir -p "$8/$6/release"\n'
-                'echo fixture > "$8/$6/release/standards"\n'
+                'cp /usr/bin/true "$8/$6/release/standards"\n'
             )
             cargo.chmod(0o755)
             with (
@@ -55,6 +56,21 @@ class Candidate(unittest.TestCase):
             self.assertEqual(
                 json.loads((output / "provenance.json").read_bytes())["commit"], "a" * 40
             )
+
+    def test_runtime_dependencies_are_reviewed_and_single_line(self) -> None:
+        with TemporaryDirectory() as tmp, patch("subprocess.run") as scan:
+            stage = Path(tmp) / "debian/standards"
+            stage.mkdir(parents=True)
+            expected = "libc6 (>= 2.34), libgcc-s1 (>= 4.2)"
+            scan.return_value.stdout = f"shlibs:Depends={expected}\n"
+            self.assertEqual(candidate.runtime_dependencies(stage), expected)
+            for value in ["", "libc6 (>= ...)", expected + ", other", expected + "\nExtra: field"]:
+                scan.return_value.stdout = f"shlibs:Depends={value}\n"
+                with self.subTest(value=value), self.assertRaisesRegex(ValueError, "dependencies"):
+                    candidate.runtime_dependencies(stage)
+            scan.side_effect = subprocess.CalledProcessError(2, ["dpkg-shlibdeps"])
+            with self.assertRaises(subprocess.CalledProcessError):
+                candidate.runtime_dependencies(stage)
 
     def test_complete_dependency_graph(self) -> None:
         data = bom(ROWS)
@@ -69,12 +85,21 @@ class Candidate(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             binary = root / "standards"
-            binary.write_bytes(b"synthetic binary")
+            shutil.copy("/usr/bin/true", binary)
             binary.chmod(0o755)
             rehearse_restore(binary)
             out = root / "output"
             assemble(out, binary, ROWS, b"notices", "a" * 40)
             verify_payloads(out, binary, ROWS, b"notices", "a" * 40)
+            deb = next(out.glob("*.deb"))
+            fields = subprocess.run(
+                ["dpkg-deb", "--field", deb], capture_output=True, text=True, check=True, timeout=30
+            ).stdout
+            self.assertIn(
+                "Maintainer: KyleTheAutomator <37417054+KyleTheAutomator@users.noreply.github.com>",
+                fields,
+            )
+            self.assertRegex(fields, r"Depends: libc6 \(>= [0-9.]+\)")
             # Minimal Ubuntu images exclude most documentation except copyright.
             installed = root / "installed"
             subprocess.run(

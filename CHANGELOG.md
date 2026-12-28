@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Derive Debian runtime requirements from the staged executable and verify the package
+  maintainer and dependency fields on the oldest supported Ubuntu runner.
 - Preserve third-party notices in the Debian copyright file on minimal Ubuntu images.
 - Build weekly rehearsal packages on Ubuntu 22.04 for compatibility with older glibc.
 
