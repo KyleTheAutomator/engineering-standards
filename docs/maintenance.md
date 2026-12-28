@@ -9,10 +9,26 @@ standalone documentation. Verify the installed copyright file contains the full 
 license and third-party notices even when the separate notices file is absent.
 Use `just extended` and `just candidate` to reproduce these checks after bootstrap.
 
-On Mondays, read the Maintenance job summary. Use the UTC period key as the review identifier.
-Check existing maintenance issues for that key before recording a finding. A rerun produces the
-same identifiers. The read-only workflow creates no issues, sends no messages and cannot grant
-approval. If a schedule is missed, review the missed period manually.
+## Scheduled and manual runs
+
+In GitHub Actions, check **Maintenance** each Monday after 08:17 UTC and **External
+documentation links** each Wednesday after 06:19 UTC. Filter by the `schedule` event on
+`main`. Compare each expected UTC date with the run history, allowing for delayed starts.
+Record the run URL, commit and job result. Investigate failures and skipped jobs separately
+from missing runs.
+
+To run either check manually, choose the workflow in Actions, select **Run workflow** and
+choose `main`. Both jobs require the main branch and retain read-only repository permissions.
+Neither job creates issues, sends messages or grants approval.
+Record the `workflow_dispatch` result separately. Only a `schedule` run confirms the scheduler
+started the workflow.
+
+On Mondays, read the Maintenance job summary. Use its UTC period keys to find existing
+issues before recording a finding. Reruns on the same UTC date produce the same keys.
+For a missed Maintenance run, use the intended Monday's ISO week and week-year in UTC
+(for example, `2026-W53` for 2026-12-28). Complete all reviews due that Monday using the
+table below. The summary uses the actual UTC execution
+date. Running on another day cannot recreate the missed checklist.
 
 | When                      | Review                                                                       | Evidence to record                                                         |
 | ------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
