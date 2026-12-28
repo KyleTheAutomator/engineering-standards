@@ -69,6 +69,21 @@ fn rejects_untrusted_inputs_without_partial_writes() {
 }
 
 #[test]
+fn rejects_duplicate_policy_pins_before_updating() {
+    let dir = fixture();
+    let root = dir.path();
+    cli(root, "init --language rust --project cli", true);
+    let path = root.join("standards.toml");
+    let mut manifest = fs::read_to_string(&path).unwrap();
+    manifest.push_str("\npolicy_revision = '0000000000000000000000000000000000000000'\n");
+    fs::write(&path, &manifest).unwrap();
+    fs::remove_file(root.join(".editorconfig")).unwrap();
+    assert!(cli(root, "update", false).contains("Invalid standards.toml"));
+    assert_eq!(fs::read_to_string(path).unwrap(), manifest);
+    assert!(!root.join(".editorconfig").exists());
+}
+
+#[test]
 fn requires_threat_model_and_rejects_unverified_exceptions() {
     let dir = fixture();
     let root = dir.path();
