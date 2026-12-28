@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -13,6 +14,7 @@ from typing import Any
 from release_check import check_artifacts, numbers, require
 
 Rows = list[list[Any]]
+MAINTAINER = "KyleTheAutomator <37417054+KyleTheAutomator@users.noreply.github.com>"
 
 
 def bom(rows: Rows) -> dict[str, Any]:
@@ -61,19 +63,42 @@ def debian_copyright(license_text: bytes, notices: bytes) -> bytes:
     return license_text + b"\nThird-party notices\n\n" + notices
 
 
+def runtime_dependencies(stage: Path) -> str:
+    """Read installed package symbol metadata without executing the candidate."""
+    (stage.parent / "control").write_text(
+        "Source: standards\n\nPackage: standards\nArchitecture: amd64\n"
+    )
+    result = subprocess.run(
+        ["dpkg-shlibdeps", "-O", "-edebian/standards/usr/bin/standards"],
+        cwd=stage.parent.parent,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+        timeout=60,
+    )
+    # Require a versioned libc and reject new libraries until reviewed.
+    match = re.fullmatch(
+        r"shlibs:Depends=(libc6 \(>= [0-9]+(?:\.[0-9]+)+\)(?:, libgcc-s1 \(>= [0-9]+(?:\.[0-9]+)+\))?)\n?",
+        result.stdout,
+    )
+    if not match:
+        raise ValueError("Review unexpected Debian runtime dependencies")
+    return match[1]
+
+
 def package(out: Path, binary: Path, version: str) -> None:
     """Stage a script-free Debian package, with license files alongside the binary."""
     with TemporaryDirectory() as tmp:
-        stage = Path(tmp) / "package"
-        stage.mkdir()
-        (stage / "DEBIAN").mkdir()
-        (stage / "DEBIAN/control").write_text(
-            f"Package: standards\nVersion: {version}\nArchitecture: amd64\n"
-            "Maintainer: Engineering standards <noreply@example.invalid>\n"
-            "Description: Engineering standards CLI (local rehearsal)\n"
-        )
+        stage = Path(tmp) / "debian/standards"
+        (stage / "DEBIAN").mkdir(parents=True)
         (stage / "usr/bin").mkdir(parents=True)
         shutil.copy(binary, stage / "usr/bin/standards")
+        depends = runtime_dependencies(stage)
+        (stage / "DEBIAN/control").write_text(
+            f"Package: standards\nVersion: {version}\nArchitecture: amd64\n"
+            f"Maintainer: {MAINTAINER}\nDepends: {depends}\n"
+            "Description: Engineering standards CLI (local rehearsal)\n"
+        )
         docs = stage / "usr/share/doc/standards"
         docs.mkdir(parents=True)
         (docs / "copyright").write_bytes(
@@ -85,17 +110,23 @@ def package(out: Path, binary: Path, version: str) -> None:
         stage.chmod(0o755)
         for item in stage.rglob("*"):
             item.chmod(0o755 if item.is_dir() or item == stage / "usr/bin/standards" else 0o644)
+        deb = out / f"standards_{version}_amd64.deb"
         subprocess.run(
             [
                 "dpkg-deb",
                 "--root-owner-group",
                 "--build",
                 stage,
-                out / f"standards_{version}_amd64.deb",
+                deb,
             ],
             check=True,
             timeout=90,
         )
+        metadata = subprocess.run(
+            ["dpkg-deb", "--field", deb], text=True, stdout=subprocess.PIPE, check=True, timeout=30
+        ).stdout.splitlines()
+        require(f"Depends: {depends}" in metadata, "Wrong Debian dependencies")
+        require(f"Maintainer: {MAINTAINER}" in metadata, "Wrong Debian maintainer")
 
 
 def normalized(member: tarfile.TarInfo) -> tarfile.TarInfo:
