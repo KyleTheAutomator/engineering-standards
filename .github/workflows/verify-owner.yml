@@ -1,4 +1,5 @@
 name: Verify release owner
+run-name: Verify ${{ inputs.tag }} ${{ inputs.object }}
 on:
   workflow_dispatch:
     inputs:

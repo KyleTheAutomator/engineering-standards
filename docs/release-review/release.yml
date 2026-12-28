@@ -1,0 +1,234 @@
+# Inert design for owner review. Do not activate.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      object:
+        description: Independently recorded owner tag object SHA
+        required: true
+        type: string
+      owner_run:
+        description: Successful Verify release owner run ID on main
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release-v0.1.1
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: false && github.ref == 'refs/tags/v0.1.1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: bash docs/release-review/source.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SSH_PUBLIC_KEY: ${{ vars.RELEASE_SSH_PUBLIC_KEY }}
+          OBJECT: ${{ inputs.object }}
+          OWNER_RUN: ${{ inputs.owner_run }}
+  build:
+    if: false && github.ref == 'refs/tags/v0.1.1'
+    needs: [verify]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      manifest: ${{ steps.package.outputs.manifest }}
+      pilot: ${{ steps.previous.outputs.artifact-id }}
+      baseline: ${{ steps.package.outputs.baseline }}
+    env:
+      RUSTUP_TOOLCHAIN: '1.99.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy,llvm-tools-preview
+          bash bootstrap.sh
+          echo "$PWD/target/tools" >> "$GITHUB_PATH"
+      - id: package
+        shell: bash
+        env:
+          OBJECT: ${{ inputs.object }}
+          RELEASE_SSH_PUBLIC_KEY: ${{ vars.RELEASE_SSH_PUBLIC_KEY }}
+        run: |
+          set -eu
+          cargo fetch --locked
+          just candidate
+          set -- target/rehearsal-*/candidate
+          test "$#" = 1
+          python3 -B scripts/release_check.py docs/release-review/plan.json --artifacts "$1" --tag-object "$OBJECT"
+          mkdir assets
+          cp "$1"/{LICENSE,THIRD_PARTY_NOTICES,sbom.cdx.json,SHA256SUMS,*.deb,*.tar.gz} assets/
+          digest=$(sha256sum assets/SHA256SUMS | cut -d' ' -f1)
+          bash docs/release-review/assets.sh assets "$digest"
+          echo "manifest=$digest" >> "$GITHUB_OUTPUT"
+          git worktree add --detach "$RUNNER_TEMP/pilot" 02d4c9bcc6224056d00ec189d50037358d86385e
+          (
+            cd "$RUNNER_TEMP/pilot"
+            cargo fetch --locked
+            python3 -B scripts/dependencies.py
+            python3 -B scripts/candidate.py
+            cp target/rehearsal-*/candidate/standards_0.1.0_amd64.deb "$GITHUB_WORKSPACE/pilot.deb"
+          )
+          echo "baseline=$(sha256sum pilot.deb | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - id: previous
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rollback-fixture
+          path: pilot.deb
+          if-no-files-found: error
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: candidate
+          path: assets/
+          if-no-files-found: error
+  runtime:
+    if: false && github.ref == 'refs/tags/v0.1.1'
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      MANIFEST: ${{ needs.build.outputs.manifest }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:22.04@sha256:9040fa528ca1bf83869d9572c53fa2047335e980ac5606774b369d3363d97591
+          - ubuntu:24.04@sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a
+          - ubuntu:26.04@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: assets
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.pilot }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: fixture
+      - shell: bash
+        env:
+          IMAGE: ${{ matrix.image }}
+          BASELINE: ${{ needs.build.outputs.baseline }}
+        run: |
+          bash docs/release-review/assets.sh assets "$MANIFEST"
+          [[ "$BASELINE" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          printf '%s  fixture/pilot.deb\n' "$BASELINE" | sha256sum --strict -c -
+          docker run --rm --network none --security-opt no-new-privileges \
+            -v "$PWD/assets:/assets:ro" -v "$PWD/fixture/pilot.deb:/pilot.deb:ro" \
+            -v "$PWD/docs/release-review/runtime.sh:/runtime.sh:ro" \
+            "$IMAGE" bash /runtime.sh /assets /pilot.deb
+  attest:
+    if: false && github.ref == 'refs/tags/v0.1.1'
+    needs: [build, runtime]
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    env:
+      MANIFEST: ${{ needs.build.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: assets
+      - run: bash docs/release-review/assets.sh assets "$MANIFEST"
+      - run: bash docs/release-review/source.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SSH_PUBLIC_KEY: ${{ vars.RELEASE_SSH_PUBLIC_KEY }}
+          OBJECT: ${{ inputs.object }}
+          OWNER_RUN: ${{ inputs.owner_run }}
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: 'assets/*'
+          create-storage-record: false
+  publish:
+    if: false && github.ref == 'refs/tags/v0.1.1'
+    needs: [build, attest]
+    outputs:
+      release_id: ${{ steps.promote.outputs.release_id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+      attestations: read
+    env:
+      MANIFEST: ${{ needs.build.outputs.manifest }}
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: assets
+      - id: promote
+        run: |
+          sed -n '/^## \[0\.1\.1\]/,/^## \[0\.1\.0\]/{ /^## \[0\.1\.0\]/!p; }' CHANGELOG.md > "$RUNNER_TEMP/notes"
+          test -s "$RUNNER_TEMP/notes"
+          bash docs/release-review/publish.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SSH_PUBLIC_KEY: ${{ vars.RELEASE_SSH_PUBLIC_KEY }}
+          OBJECT: ${{ inputs.object }}
+          OWNER_RUN: ${{ inputs.owner_run }}
+  confirm:
+    if: false && github.ref == 'refs/tags/v0.1.1'
+    needs: [build, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      attestations: read
+    env:
+      MANIFEST: ${{ needs.build.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: |
+          bash docs/release-review/download.sh downloaded "$RELEASE_ID"
+          bash docs/release-review/provenance.sh downloaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.publish.outputs.release_id }}

@@ -97,7 +97,7 @@ def package(out: Path, binary: Path, version: str) -> None:
         (stage / "DEBIAN/control").write_text(
             f"Package: standards\nVersion: {version}\nArchitecture: amd64\n"
             f"Maintainer: {MAINTAINER}\nDepends: {depends}\n"
-            "Description: Engineering standards CLI (local rehearsal)\n"
+            "Description: Engineering standards CLI\n"
         )
         docs = stage / "usr/share/doc/standards"
         docs.mkdir(parents=True)

@@ -2,6 +2,7 @@
 
 Publication is disabled. This repository has no publishing job, deployment token or automated
 signer. Neither a successful rehearsal nor a file in a pull request grants release approval.
+See the [inactive v0.1.1 pipeline proposal](release-review/README.md) for review gates.
 
 The [owner workflow](https://github.com/KyleTheAutomator/engineering-standards/actions/runs/51897662526)
 verified v0.1.0 at 02d4c9b. The tag stays bound to that commit. Do not attach a later

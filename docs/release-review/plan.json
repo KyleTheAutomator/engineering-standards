@@ -1,0 +1,6 @@
+{
+  "previous": "0.1.0",
+  "class": "patch",
+  "breaking": false,
+  "compatibility": "Compared with signed pilot 02d4c9b, the CLI keeps the existing flags, exit codes, JSON format, policy 0.1.0 and manifest schema. Tooling reports 0.1.1. Source checks require dpkg-dev and a separate Python 3.11+ audit interpreter."
+}

@@ -99,6 +99,7 @@ class Candidate(unittest.TestCase):
                 "Maintainer: KyleTheAutomator <37417054+KyleTheAutomator@users.noreply.github.com>",
                 fields,
             )
+            self.assertIn("Description: Engineering standards CLI", fields.splitlines())
             self.assertRegex(fields, r"Depends: libc6 \(>= [0-9.]+\)")
             # Minimal Ubuntu images exclude most documentation except copyright.
             installed = root / "installed"
