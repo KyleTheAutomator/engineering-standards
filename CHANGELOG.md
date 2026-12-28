@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Update the TOML parser to 1.2.3 and remove the older duplicate Winnow dependency.
+
 ## [0.1.0] - 2026-12-25
 
 Initial Linux x86_64 pilot. This is the first version, with no earlier published release
