@@ -3,6 +3,12 @@
 Publication is disabled. This repository has no publishing job, deployment token or automated
 signer. Neither a successful rehearsal nor a file in a pull request grants release approval.
 
+The [owner workflow](https://github.com/KyleTheAutomator/engineering-standards/actions/runs/51897662526)
+verified v0.1.0 at 02d4c9b. The tag stays bound to that commit. Do not attach a later
+build from main to this tag. The current verifier requires the tag target
+to equal main. It will now reject v0.1.0 because main has advanced. Preserve the original
+verification and review a new version for subsequent changes.
+
 ## Owner controls
 
 The repository reserves creation of `v*` tags for the owner. A separate ruleset blocks
@@ -62,7 +68,7 @@ instructions, known limitations and supported-version commitments.
 On a trusted, clean Linux x86_64 checkout, install the normal verification tools and
 `dpkg-deb` from the Ubuntu dpkg package. Run `just check` and then `just candidate`.
 The recipe runs the security checks and locked release build. It creates a new directory
-under target for each rehearsal. Leave the changelog undated until a release is approved.
+under target for each rehearsal. A rehearsal does not require a changelog edit.
 This rehearsal is intentionally separate from the release plan and signed tag checks.
 
 Inspect the tar archive and the script-free amd64 Debian package. The packaging test compares

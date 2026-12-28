@@ -17,8 +17,10 @@ agents. Experiments and contributions governed by another project's policy are o
 
 ## Adoption
 
-The first policy revision targets 0.1.0. Until a signed release exists, use the exact reviewed Git
-commit for pilot adoption. Never claim conformance on the basis of a manifest alone. The
+The signed v0.1.0 tag identifies the first reviewed pilot release candidate.
+Publication remains disabled. Pin the exact reviewed commit for pilot adoption and
+keep the policy revision separate from the tooling revision. Never claim conformance
+on the basis of a manifest alone. The
 [implementation plan](docs/adoption.md) identifies which checks still require review.
 
 The [MIT license](LICENSE) covers this repository. Consuming projects choose their own license.
@@ -63,7 +65,8 @@ fails closed when approval evidence needs review. Only run verify in a trusted c
 executes just check. Append --json for machine-readable output. Exit zero means the requested
 operation succeeded. Review the message for its scope.
 
-The pilot does not publish releases. Signed tags and release verification remain prerequisites.
+The pilot verifies owner signatures. The [release rehearsal](docs/release-rehearsal.md)
+explains the remaining checks before publication.
 
 ### Coverage evidence
 
