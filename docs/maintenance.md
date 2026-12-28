@@ -2,7 +2,11 @@
 
 The daily Quality workflow checks advisories, drift and compatibility on the supported Ubuntu
 versions. Its Monday job also tests stable Rust. The weekly Maintenance workflow runs optimized
-tests, offline rejection fixtures and a candidate packaging rehearsal on Ubuntu 24.04.
+tests, offline rejection fixtures and a candidate packaging rehearsal on Ubuntu 22.04.
+Build on the oldest supported runtime to avoid linking newer glibc symbols. Check for
+loader warnings on each supported image. Minimal Ubuntu installations can filter out
+standalone documentation. Verify the installed copyright file contains the full project
+license and third-party notices even when the separate notices file is absent.
 Use `just extended` and `just candidate` to reproduce these checks after bootstrap.
 
 On Mondays, read the Maintenance job summary. Use the UTC period key as the review identifier.

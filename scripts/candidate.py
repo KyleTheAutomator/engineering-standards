@@ -38,6 +38,11 @@ def bom(rows: Rows) -> dict[str, Any]:
             "components": components, "dependencies": edges}
 
 
+def debian_copyright(license_text: bytes, notices: bytes) -> bytes:
+    """Keep all terms in the file retained by minimal Ubuntu installations."""
+    return license_text + b"\nThird-party notices\n\n" + notices
+
+
 def package(out: Path, binary: Path, version: str) -> None:
     """Stage a script-free Debian package, with license files alongside the binary."""
     with TemporaryDirectory() as tmp:
@@ -52,7 +57,8 @@ def package(out: Path, binary: Path, version: str) -> None:
         shutil.copy(binary, stage / "usr/bin/standards")
         docs = stage / "usr/share/doc/standards"
         docs.mkdir(parents=True)
-        shutil.copy(out / "LICENSE", docs / "copyright")
+        (docs / "copyright").write_bytes(debian_copyright(
+            (out / "LICENSE").read_bytes(), (out / "THIRD_PARTY_NOTICES").read_bytes()))
         shutil.copy(out / "THIRD_PARTY_NOTICES", docs)
         stage.chmod(0o755)
         for item in stage.rglob("*"):
@@ -109,8 +115,9 @@ def verify_payloads(out: Path, binary: Path, rows: Rows, notices: bytes, commit:
         root = Path(tmp)
         paths = [root / "usr/bin/standards", root / "usr/share/doc/standards/copyright",
                  root / "usr/share/doc/standards/THIRD_PARTY_NOTICES"]
-        for installed, original in zip(paths, files.values(), strict=True):
-            require(not installed.is_symlink() and installed.read_bytes() == original.read_bytes(),
+        expected = [binary.read_bytes(), debian_copyright(Path("LICENSE").read_bytes(), notices), notices]
+        for installed, content in zip(paths, expected, strict=True):
+            require(not installed.is_symlink() and installed.read_bytes() == content,
                     "Unexpected Debian payload")
         require(os.access(paths[0], os.X_OK), "Binary lost execute permission")
 
