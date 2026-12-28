@@ -18,6 +18,8 @@ agents. Experiments and contributions governed by another project's policy are o
 ## Adoption
 
 The signed v0.1.0 tag identifies the first reviewed pilot release candidate.
+[Tooling 0.1.1](CHANGELOG.md) continues to use policy 0.1.0. Existing pilot manifests
+need no version change. See the [upgrade guide](docs/profiles.md) for workflow pins.
 Publication remains disabled. Pin the exact reviewed commit for pilot adoption and
 keep the policy revision separate from the tooling revision. Never claim conformance
 on the basis of a manifest alone. The
