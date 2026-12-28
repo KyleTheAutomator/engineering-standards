@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve third-party notices in the Debian copyright file on minimal Ubuntu images.
+- Build weekly rehearsal packages on Ubuntu 22.04 for compatibility with older glibc.
+
 ### Changed
 
 - Update the TOML parser to 1.2.3 and remove the older duplicate Winnow dependency.

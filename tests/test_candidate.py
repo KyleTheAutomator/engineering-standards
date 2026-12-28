@@ -1,6 +1,7 @@
 """Unsigned payload generation and rejection tests without permissions or network."""
 
 import json
+import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -34,6 +35,13 @@ class Candidate(unittest.TestCase):
             out = root / "output"
             assemble(out, binary, ROWS, b"notices", "a" * 40)
             verify_payloads(out, binary, ROWS, b"notices", "a" * 40)
+            # Minimal Ubuntu images exclude most documentation except copyright.
+            installed = root / "installed"
+            subprocess.run(["dpkg-deb", "--extract", next(out.glob("*.deb")), installed],
+                           check=True, timeout=60)
+            copyright_file = installed / "usr/share/doc/standards/copyright"
+            self.assertEqual(copyright_file.read_bytes(),
+                             Path("LICENSE").read_bytes() + b"\nThird-party notices\n\nnotices")
             with self.assertRaises(FileExistsError):
                 assemble(out, binary, ROWS, b"notices", "a" * 40)
             for name in ("LICENSE", "sbom.cdx.json", "SHA256SUMS", "provenance.json",
