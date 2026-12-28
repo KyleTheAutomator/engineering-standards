@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Propose an inactive release pipeline and use a neutral Debian package description.
+  Local candidates remain unsigned and must stay private.
+
 ## [0.1.1] - 2026-12-28
 
 This tooling patch keeps policy 0.1.0 and its reviewed revision. CLI flags, exit codes
