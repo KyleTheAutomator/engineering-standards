@@ -107,7 +107,8 @@ within ten and compatibility within twenty. Each matrix job times out after twen
 Review the [CI-002 retention requirements](../standards/core/delivery.md) separately. This
 workflow uploads no artifacts. The standards repository uses a 14-day Actions retention
 default. Set PR builds to seven days if introduced. Plan separate storage for 90-day
-benchmarks and lifetime release evidence before enabling those outputs.
+benchmarks. Follow the [lifetime release evidence procedure](release-review/retention.md)
+before activating publication.
 
 ## Git and review
 

@@ -149,6 +149,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
       id-token: write
       attestations: write
     env:
@@ -165,6 +166,12 @@ jobs:
           digest-mismatch: error
           path: assets
       - run: bash docs/release-review/assets.sh assets "$MANIFEST"
+      - run: bash docs/release-review/source.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SSH_PUBLIC_KEY: ${{ vars.RELEASE_SSH_PUBLIC_KEY }}
+          OBJECT: ${{ inputs.object }}
+          OWNER_RUN: ${{ inputs.owner_run }}
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
           subject-path: 'assets/*'
@@ -172,6 +179,8 @@ jobs:
   publish:
     if: false && github.ref == 'refs/tags/v0.1.1'
     needs: [build, attest]
+    outputs:
+      release_id: ${{ steps.promote.outputs.release_id }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -192,7 +201,8 @@ jobs:
           merge-multiple: true
           digest-mismatch: error
           path: assets
-      - run: |
+      - id: promote
+        run: |
           sed -n '/^## \[0\.1\.1\]/,/^## \[0\.1\.0\]/{ /^## \[0\.1\.0\]/!p; }' CHANGELOG.md > "$RUNNER_TEMP/notes"
           test -s "$RUNNER_TEMP/notes"
           bash docs/release-review/publish.sh
@@ -217,8 +227,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: |
-          gh release view v0.1.1 --json isDraft,isPrerelease | jq -e '.isDraft == false and .isPrerelease == false'
-          gh release download v0.1.1 --dir downloaded
+          bash docs/release-review/download.sh downloaded "$RELEASE_ID"
           bash docs/release-review/provenance.sh downloaded
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.publish.outputs.release_id }}

@@ -53,7 +53,7 @@ review-snapshot:
     python3 scripts/dependencies.py --write
 
 gate-fixtures: python-check
-    bats tests/bootstrap.bats tests/quality.bats tests/python-tools.bats
+    bats tests/bootstrap.bats tests/quality.bats tests/python-tools.bats tests/download.bats tests/evidence.bats
     node --test tests/formats.test.mjs
     bash tests/verify-git.sh
     bash tests/audit.sh

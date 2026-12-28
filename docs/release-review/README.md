@@ -27,16 +27,26 @@ Activation would change the commit the owner must review and sign.
 
 ## Activation blockers
 
-Require separate owner review of the exact executable workflow, action and image
-pins, token scopes, signer fingerprint, runtime isolation and tag rules. Confirm
-the protected environment still requires owner review without admin bypass.
-Review the changelog, package metadata, upgrade evidence and full CycloneDX
-schema independently. Establish release-lifetime evidence storage before activation.
-Temporary Actions artifacts expire. Keep approvals, run logs, source, attestations,
-manifest and downloaded assets with the release record.
+**The owner must verify an independent backup and restore before activation.**
+The [retention procedure](retention.md) covers custody, recovery and sign-off.
+A local copy and a passing workflow do not satisfy this gate.
 
-Exercise denied and canceled approvals, duplicate drafts, stale refs, failed
-checks, tampering and actual authenticated downloads in an approved isolated
-trial before enabling publication. A failed public download check needs immediate
-owner investigation and a new version for corrections. Do not infer successful
-service integration from local fixtures.
+The [synthetic trial](https://github.com/KyleTheAutomator/standards-release-trial-20261228/actions/runs/52375973444)
+covered two approvals, authenticated text and a private draft download. A
+[separate cancellation](https://github.com/KyleTheAutomator/standards-release-trial-20261228/actions/runs/52375883739)
+stopped before attestation. Production tag verification, public promotion and
+post-publication downloads still need their own evidence.
+
+Require separate owner review of the executable workflow, pinned actions and
+images, token scopes, signer fingerprint, runtime isolation and protected tag
+rules. Confirm owner review without administrator bypass. Require clean release
+notes with absolute links, reviewed package metadata, upgrade evidence and
+independent CycloneDX schema validation. Reject reruns. Start a fresh dispatch
+only after resolving failures and inspecting any partial draft. Never promote
+a retry over an existing version.
+
+The read-only owner run title binds both dispatch inputs. Verify the signed tag
+and current refs again after each protected wait. Check all six subjects against
+the exact hosted run and attempt. Use the promoted release ID and numeric asset
+IDs for independent download. A failed public check requires immediate owner
+investigation and a new version for corrections.

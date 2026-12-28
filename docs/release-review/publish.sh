@@ -25,4 +25,6 @@ gh api "$api/$id" | jq -er --arg sha "$GITHUB_SHA" --arg id "$id" '
     | (.digest | sub("^sha256:"; "")) + "  " + .name' > "$RUNNER_TEMP/digests"
 (cd assets && LC_ALL=C sha256sum LICENSE SHA256SUMS THIRD_PARTY_NOTICES sbom.cdx.json standards-*.tar.gz standards_*.deb) |
     cmp - "$RUNNER_TEMP/digests"
-gh api --method PATCH "$api/$id" -F draft=false | jq -e '.draft == false' > /dev/null
+gh api --method PATCH "$api/$id" -F draft=false |
+    jq -e --arg id "$id" '(.id | tostring) == $id and .tag_name == "v0.1.1" and .draft == false' > /dev/null
+printf 'release_id=%s\n' "$id" >> "$GITHUB_OUTPUT"

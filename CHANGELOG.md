@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Bind release verification to the owner inputs, exact run and asset IDs. Add private
+  evidence collection, integrity checks and restore tests. Require independent backup
+  verification before activation.
 - Propose an inactive release pipeline and use a neutral Debian package description.
   Local candidates remain unsigned and must stay private.
 
