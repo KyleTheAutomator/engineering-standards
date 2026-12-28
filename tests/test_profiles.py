@@ -1,6 +1,5 @@
 """Exercise additive profile onboarding without user settings, packages or live systems."""
 
-import os
 import shutil
 import subprocess
 import sys
@@ -24,7 +23,9 @@ class Profiles(unittest.TestCase):
         args = [sys.executable, "-I", "-B", str(SCRIPT), operation]
         for scope in scopes:
             args.extend(["--component", scope])
-        result = subprocess.run(args, cwd=self.root, capture_output=True, text=True, timeout=10)
+        result = subprocess.run(
+            args, check=False, cwd=self.root, capture_output=True, text=True, timeout=10
+        )
         self.assertEqual(result.returncode, 0 if ok else 1, result.stderr or result.stdout)
         return result.stdout if ok else result.stderr
 
@@ -41,7 +42,13 @@ class Profiles(unittest.TestCase):
             ("typescript", "web", "pnpm-lock.yaml", "pnpm install --frozen-lockfile", "tsc"),
             ("bash", "desktop", "tests/desktop.sh", "shfmt --version", "shellcheck"),
             ("sql", "library", ".sqlfluff", "sqlfluff --version", "sqlfluff lint"),
-            ("rust", "mcp-server", "Cargo.lock", "cargo fetch --locked", "just --justfile Justfile check"),
+            (
+                "rust",
+                "mcp-server",
+                "Cargo.lock",
+                "cargo fetch --locked",
+                "just --justfile Justfile check",
+            ),
         ]
         scopes = []
         for language, workload, required, setup, check in cases:
@@ -86,8 +93,17 @@ class Profiles(unittest.TestCase):
 
     def test_unsafe_paths_and_unknown_profiles_stop_before_writes(self) -> None:
         (self.root / "alias").symlink_to(self.root)
-        for scope in ["../escape:go:cli", "alias:go:cli", "a;echo:go:cli", "/tmp:go:cli",
-                      ".:java:web", ".:go:other", ".:go,go:cli", ".:go", ".:go:cli,cli"]:
+        for scope in [
+            "../escape:go:cli",
+            "alias:go:cli",
+            "a;echo:go:cli",
+            "/tmp:go:cli",
+            ".:java:web",
+            ".:go:other",
+            ".:go,go:cli",
+            ".:go",
+            ".:go:cli,cli",
+        ]:
             self.call("init", scope, ok=False)
             self.assertFalse(self.managed.exists())
         self.call("init", ".:bash:cli", ".:sql:web", ok=False)
@@ -95,6 +111,23 @@ class Profiles(unittest.TestCase):
         self.managed.symlink_to(victim)
         self.call("init", ".:go:cli", ok=False)
         self.assertEqual(victim.read_text(), "fixture\n")
+
+    def test_reject_linked_input_and_same_length_recipe_drift(self) -> None:
+        scope = ".:bash:cli"
+        script = self.write("tests/cli.sh")
+        guide = self.write("docs/cli.md")
+        self.call("init", scope)
+        self.call("check", scope)
+        script.unlink()
+        script.symlink_to(guide)
+        self.assertIn("tests/cli.sh", self.call("check", scope, ok=False))
+        original = self.managed.read_bytes()
+        changed = original.replace(b"shellcheck", b"unexpected")
+        self.assertNotEqual(original, changed)
+        self.assertEqual(len(original), len(changed))
+        self.managed.write_bytes(changed)
+        self.assertIn("drift", self.call("init", scope, ok=False))
+        self.assertEqual(self.managed.read_bytes(), changed)
 
     def test_just_runs_scoped_recipes_and_propagates_failures(self) -> None:
         just = shutil.which("just")
@@ -109,18 +142,40 @@ class Profiles(unittest.TestCase):
         tools = self.root / "tools"
         tools.mkdir()
         (tools / "bash").symlink_to("/bin/bash")
-        for tool in ("cargo", "go", "gofmt", "goimports", "golangci-lint", "govulncheck", "uv",
-                     "sqlfluff", "pnpm", "shfmt", "shellcheck", "bats", "standards", "just",
-                     "git", "xargs"):
-            self.write(f"tools/{tool}", """#!/bin/bash
+        for tool in (
+            "cargo",
+            "go",
+            "gofmt",
+            "goimports",
+            "golangci-lint",
+            "govulncheck",
+            "uv",
+            "sqlfluff",
+            "pnpm",
+            "shfmt",
+            "shellcheck",
+            "bats",
+            "standards",
+            "just",
+            "git",
+            "xargs",
+        ):
+            self.write(
+                f"tools/{tool}",
+                """#!/bin/bash
 echo "$0 $*" >> "$LOG"
 [[ "$0" != */"$FAIL" ]]
-""").chmod(0o700)
+""",
+            ).chmod(0o700)
         log = self.root / "log"
         for task, fail in [("bootstrap", ""), ("verify", ""), ("verify", "go")]:
             result = subprocess.run(
-                [just, "--justfile", "profiles.just", task], cwd=self.root, capture_output=True,
-                env={"PATH": str(tools), "LOG": str(log), "FAIL": fail}, timeout=10,
+                [just, "--justfile", "profiles.just", task],
+                check=False,
+                cwd=self.root,
+                capture_output=True,
+                env={"PATH": str(tools), "LOG": str(log), "FAIL": fail},
+                timeout=10,
             )
             self.assertEqual(bool(result.returncode), bool(fail), result.stderr)
         for needle in ["uv sync --locked", "migration", "pnpm audit", "go mod verify", *names]:

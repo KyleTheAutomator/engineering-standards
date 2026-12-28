@@ -1,4 +1,4 @@
-"""Check LLVM totals and distinct executable source lines against TEST-002."""
+"""Check LLVM and coverage.py LCOV reports independently against TEST-002."""
 
 import os
 import re
@@ -27,7 +27,7 @@ def added(path: str, base: str) -> set[int]:
         return set(range(1, len(Path(path).read_bytes().splitlines()) + 1))
     patch = git("diff", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", base, "--", path)
     result: set[int] = set()
-    for start, count in re.findall(r"^@@ -[0-9,]+ \+(\d+)(?:,(\d+))? @@", patch, re.M):
+    for start, count in re.findall(r"^@@ -[0-9,]+ \+(\d+)(?:,(\d+))? @@", patch, re.MULTILINE):
         result.update(range(int(start), int(start) + int(count or 1)))
     return result
 
@@ -72,12 +72,15 @@ def measure(label: str, hits: int, total: int, minimum: int) -> bool:
     return hits * 100 >= total * minimum
 
 
-def evaluate(report: str, critical: set[str], base: str) -> bool:
+def evaluate(report: str, critical: set[str], base: str, *, python: bool = False) -> bool:
     files, totals = parse(report)
     if not critical or not critical <= files.keys():
         raise ValueError("missing or unmeasured critical file")
     sources = {str(p) for p in Path("src").rglob("*.rs")}
-    if sources - files.keys():
+    if python:
+        if not totals["BRF"] or files.keys() != critical:
+            raise ValueError("expected Python branch evidence and exact script inventory")
+    elif sources - files.keys():
         raise ValueError(f"unmeasured Rust sources: {sorted(sources - files.keys())}")
 
     passed = measure("Overall", totals["LH"], totals["LF"], 85)
@@ -85,7 +88,7 @@ def evaluate(report: str, critical: set[str], base: str) -> bool:
         passed &= measure("Branches", totals["BRH"], totals["BRF"], 80)
     else:
         print("Branches: unsupported (no instrumented branches)")
-    changes = []
+    changes: list[bool] = []
     for path, lines in files.items():
         if path in critical:
             passed &= measure(f"Critical {path}", sum(lines.values()), len(lines), 100)
@@ -99,8 +102,14 @@ def evaluate(report: str, critical: set[str], base: str) -> bool:
 
 if __name__ == "__main__":
     try:
-        inventory = set(Path("critical-lines.txt").read_text().splitlines())
-        result = evaluate(Path("target/coverage.info").read_text(), inventory, baseline())
+        if sys.argv[1:] == ["--python"]:
+            inventory = {str(path) for path in Path("scripts").rglob("*.py")}
+            result = evaluate(
+                Path("target/python.info").read_text(), inventory, baseline(), python=True
+            )
+        else:
+            inventory = set(Path("critical-lines.txt").read_text().splitlines())
+            result = evaluate(Path("target/coverage.info").read_text(), inventory, baseline())
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
         sys.exit(f"Coverage evidence unavailable: {error}")
     sys.exit(0 if result else 1)

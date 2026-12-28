@@ -12,6 +12,37 @@ Run bootstrap.sh and put target/tools on PATH. Run just setup to fetch the lockf
 install hooks. For a new graph, run just review-snapshot and review docs/dependency-inventory.txt
 before committing it. Verify with just check. Run just gate-fixtures for offline negative cases.
 
+## Python automation
+
+The scripts under scripts/ run on Python 3.10 or newer. This repository uses the
+system interpreter at /usr/bin/python3 to run its own Python tests. These checks
+are separate from generated consumer recipes. The pinned uv installs locked wheels
+only, without building source packages or downloading interpreters.
+
+After bootstrap, run `just python-setup` to sync target/python. Run `just python-check`
+offline with target/tools on PATH. Ruff checks formatting, lint and import order.
+Strict mypy checks scripts and tests against Python 3.10. Pytest includes the legacy
+tests/dependencies.py fixture, and coverage.py instruments subprocesses. The Python
+LCOV report at target/python.info uses the same Git baseline as Rust. All scripts
+under scripts/ participate in release, verification or onboarding decisions and
+require complete line coverage. The gate also requires 85% overall, 90% changed
+lines and 80% branches. Missing scripts or branch evidence fail verification.
+
+The default `just check` syncs the test environment before running the fixtures and
+includes `just audit`. The scanner needs Python 3.11 or newer for its dependencies.
+Set AUDIT_PYTHON to a trusted interpreter path if uv cannot find one. Hosted jobs
+prefer the runner's installed Python 3.12 for this separate environment. The scanner
+checks installed packages in target/python, target/python-audit and target/tools/yaml.
+To investigate a failure privately, repeat the pip-audit command in
+scripts/python-tools.sh with the same site-package paths and without redirection.
+Do not post raw reports. Review advisories under SEC-005.
+
+Review pyproject.toml and uv.lock together. Check source URLs, hashes, supported
+wheels, native extensions, startup hooks and licenses for each supported interpreter.
+The unmodified MPL-2.0 packages for CA certificates and path matching are development tools.
+Keep the Python environments outside Rust distributions. The YAML environment
+continues to use the independently hashed requirements in scripts/quality/.
+
 ## Shell and documentation checks
 
 Copy scripts/quality/ including requirements.txt and both npm manifests, scripts/docs.py, tests/test_docs.py,

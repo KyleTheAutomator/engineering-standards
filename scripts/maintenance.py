@@ -1,7 +1,7 @@
 """Produce one read-only maintenance checklist per UTC period."""
 
 import re
-from datetime import datetime, date, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 
@@ -9,7 +9,9 @@ def agenda(day: date) -> dict[str, str]:
     if day.weekday() != 0:
         return {}
     reviews = {
-        day.strftime("%G-W%V"): "Inspect managed file drift, extended tests and dependency proposals."
+        day.strftime(
+            "%G-W%V"
+        ): "Inspect managed file drift, extended tests and dependency proposals."
     }
     if day.day <= 7:
         reviews[day.strftime("%Y-%m")] = (
@@ -27,13 +29,15 @@ def agenda(day: date) -> dict[str, str]:
 def assets(script: str) -> list[tuple[str, str]]:
     """Report literal HTTPS pins without evaluating any Bash input."""
     rows = []
-    node = re.search(r"^node_dir=(node-v[0-9.]+-linux-x64)$", script, re.M)
+    node = re.search(r"^node_dir=(node-v[0-9.]+-linux-x64)$", script, re.MULTILINE)
     if node:
         script = script.replace("$node_dir.tar.xz", node[1] + ".tar.xz")
     for line in script.replace("\\\n", " ").splitlines():
         if not line.startswith(("fetch ", "download ")):
             continue
-        match = re.fullmatch(r'(?:fetch ([\w-]+)|download) [a-f0-9]{64}\s+"?(https://[^"\s]+)"?', line)
+        match = re.fullmatch(
+            r'(?:fetch ([\w-]+)|download) [a-f0-9]{64}\s+"?(https://[^"\s]+)"?', line
+        )
         if not match or "$" in line:
             raise ValueError("Review unsupported bootstrap download")
         rows.append((match[1] or "archive", match[2]))

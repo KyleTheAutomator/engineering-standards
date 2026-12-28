@@ -9,6 +9,8 @@
 
 ### Changed
 
+- Verify Python automation with locked wheels, Ruff, strict mypy, pytest, coverage.py and
+  pip-audit. The audit tool needs a separate Python 3.11 or newer interpreter.
 - Update the TOML parser to 1.2.3 and remove the older duplicate Winnow dependency.
 
 ## [0.1.0] - 2026-12-25

@@ -31,7 +31,7 @@ class BashProfile(unittest.TestCase):
         (self.app / "docs/cli.md").write_text("# Print one argument\n", encoding="utf-8")
         (self.app / "echo.sh").write_text(PROGRAM, encoding="utf-8")
         (self.app / "tests/cli.sh").write_text(
-            '#!/usr/bin/env bash\n[[ $(bash echo.sh hello) == hello ]]\necho workload-ok\n',
+            "#!/usr/bin/env bash\n[[ $(bash echo.sh hello) == hello ]]\necho workload-ok\n",
             encoding="utf-8",
         )
         (self.app / "tests/args.bats").write_text(
@@ -41,19 +41,37 @@ class BashProfile(unittest.TestCase):
     run bash echo.sh "two words"
     [[ "$status" -eq 0 && "$output" == "two words" ]]
 }
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
         self.command("git", "add", "--", "app")
 
     def command(self, *args: str, ok: bool = True) -> str:
-        result = subprocess.run(args, cwd=self.root, env=self.env, stdin=subprocess.DEVNULL,
-                                capture_output=True, text=True, timeout=30)
+        result = subprocess.run(
+            args,
+            check=False,
+            cwd=self.root,
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         output = result.stdout + result.stderr
         self.assertEqual(result.returncode == 0, ok, output)
         return output
 
     def profile(self, operation: str, *, ok: bool = True) -> str:
-        return self.command(sys.executable, "-I", "-B", str(GENERATOR), operation,
-                            "--component", "app:bash:cli", ok=ok)
+        return self.command(
+            sys.executable,
+            "-I",
+            "-B",
+            str(GENERATOR),
+            operation,
+            "--component",
+            "app:bash:cli",
+            ok=ok,
+        )
 
     def test_native_bootstrap_verification_and_drift(self) -> None:
         self.profile("init")

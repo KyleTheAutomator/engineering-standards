@@ -38,6 +38,8 @@ The CLI requires Rust 1.85.0 or newer. On Linux x86_64, rustup reads rust-toolch
 selects Rust 1.99.0 with Clippy, rustfmt and llvm-tools-preview for development. Review bootstrap.sh
 and scripts/quality/package-lock.json before running it. It installs pinned development tools
 under target/tools after verifying archive checksums and package integrity.
+For the repository checks, provide Python 3.10+ and a Python 3.11+ interpreter for
+[the isolated audit tool](docs/verification.md#python-automation).
 See the [verification guide](docs/verification.md) for minimum and current stable checks.
 
 ```bash
